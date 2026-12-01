@@ -1,0 +1,4 @@
+TechBlog/
+.env
+__pycache__/
+*.pyc

@@ -1,0 +1,12 @@
+# Frontend dependencies
+frontend/node_modules/
+frontend/dist/
+
+# Python environment and secrets
+backend/TechBlog/
+backend/.env
+backend/__pycache__/
+backend/*.pyc
+
+# Environment files
+.env
