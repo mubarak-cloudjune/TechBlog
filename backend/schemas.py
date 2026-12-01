@@ -1,5 +1,5 @@
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr
 from datetime import datetime
 
 
@@ -7,20 +7,19 @@ from datetime import datetime
 # USER SCHEMAS
 # -------------------------
 
-# Data received during registration
+# Data received during user registration
 class UserCreate(BaseModel):
     username: str
-    email: str
+    email: EmailStr
     password: str
 
 
-# Data returned when displaying a user
+# Data returned after successful registration
 class UserResponse(BaseModel):
     id: int
     username: str
-    email: str
+    email: EmailStr
 
-    # Allows Pydantic to read SQLAlchemy objects
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -55,3 +54,8 @@ class PostResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+# Data received during user login
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str
