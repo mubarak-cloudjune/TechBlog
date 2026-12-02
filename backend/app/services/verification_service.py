@@ -40,7 +40,7 @@ from app.repositories.verification_repository import (
 )
 from app.services.email_service import EmailSender, get_email_sender
 
-logger = logging.getLogger("aether.verification")
+logger = logging.getLogger("techblog.verification")
 
 GENERIC_INVALID_CODE = "This code is invalid or has expired."
 
@@ -76,7 +76,7 @@ class VerificationService:
 
         self.email.send_code(
             recipient=user.email,
-            subject="Verify your Aether Journal email address",
+            subject="Verify your Tech Blog email address",
             code=code,
             expires_in_minutes=settings.email_verification_ttl_hours * 60,
         )
@@ -135,7 +135,7 @@ class VerificationService:
 
         self.email.send_code(
             recipient=user.email,
-            subject="Your Aether Journal password reset code",
+            subject="Your Tech Blog password reset code",
             code=code,
             expires_in_minutes=settings.password_reset_otp_ttl_minutes,
         )

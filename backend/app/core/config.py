@@ -27,11 +27,11 @@ class Settings(BaseSettings):
     )
 
     # --- Application metadata -------------------------------------------------
-    app_name: str = "Aether Journal API"
+    app_name: str = "Tech Blog API"
     app_version: str = "2.0.0"
-    description: str = "Backend API for the Aether Journal digital reading platform."
+    description: str = "Backend API for the Tech Blog digital reading platform."
     api_v1_prefix: str = "/api/v1"
-    service_name: str = "aether-journal-api"
+    service_name: str = "tech-blog-api"
 
     # --- Runtime --------------------------------------------------------------
     environment: Environment = "development"
@@ -97,7 +97,9 @@ class Settings(BaseSettings):
     # discards them. A real SMTP/provider adapter plugs into the same interface.
     email_backend: Literal["file", "null"] = "file"
     dev_mail_dir: str = ".devmail"
-    email_from: str = "Aether Journal <no-reply@aetherjournal.local>"
+    email_from: str = "Tech Blog <no-reply@techblog.local>"
+    # Editorial inbox that receives contact-form notifications.
+    contact_inbox: str = "editors@techblog.local"
     # Development convenience: include the one-time code in API responses so the
     # UI can be exercised without a mailbox. Never true outside development.
     expose_dev_codes: bool | None = None

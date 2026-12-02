@@ -32,13 +32,13 @@ AUTHOR_EXAMPLE = {
     "name": "Sameen Shaw",
     "initials": "SS",
     "role": "Senior ML Engineer",
-    "affiliation": "Aether Labs",
+    "affiliation": "Tech Blog Labs",
     "bio": "Writes about inference systems and the economics of tokens.",
     "avatarUrl": None,
     "tone": "lavender",
     "articlesCount": 12,
     "totalReads": "84.2K",
-    "followersCount": 0,
+    "followersCount": 128,
     "socials": {"github": "https://github.com/example", "twitter": None, "website": None},
     "createdAt": "2026-10-01T10:00:00Z",
 }
@@ -79,8 +79,8 @@ def list_authors(
     response_model=AuthorResponse,
     summary="Get an author profile",
     description=(
-        "Returns a public author profile. `followersCount` is 0 in Phase 3 "
-        "because following is a later-phase feature; no follower data is invented."
+        "Returns a public author profile. `followersCount` is derived from the "
+        "`author_followers` records created by Phase 4; no follower data is invented."
     ),
     responses={
         200: {"description": "The profile.", "content": {"application/json": {"example": AUTHOR_EXAMPLE}}},
@@ -170,5 +170,10 @@ def update_author(
     author_service: AuthorServiceDep,
 ) -> AuthorResponse:
     author = author_service.update(author_id, payload, current_user)
-    articles_count, total_reads = author_service.authors.stats(author.id)
-    return author_to_response(author, articles_count=articles_count, total_reads=total_reads)
+    articles_count, total_reads, followers_count = author_service.authors.stats(author.id)
+    return author_to_response(
+        author,
+        articles_count=articles_count,
+        total_reads=total_reads,
+        followers_count=followers_count,
+    )

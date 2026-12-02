@@ -7,17 +7,22 @@ accident, and the camelCase contract lives in one place.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from app.core.taxonomy import author_tone, category_tone, cover_illustration, short_name
 from app.models.article import Article
 from app.models.author import Author
 from app.models.category import Category
+from app.models.reading_history import ReadingHistory
 from app.models.tag import Tag
+from app.models.topic import Topic
 from app.schemas.article import ArticleAuthor, ArticleResponse, ArticleSection
 from app.schemas.author import AuthorResponse
 from app.schemas.category import CategoryResponse
+from app.schemas.reading_history import ReadingHistoryEntryResponse
 from app.schemas.tag import TagResponse
+from app.schemas.topic import TopicResponse
 
 
 def format_compact(value: int) -> str:
@@ -81,7 +86,11 @@ def article_to_response(article: Article, *, trending_rank: int | None = None) -
 
 
 def author_to_response(
-    author: Author, *, articles_count: int = 0, total_reads: int = 0
+    author: Author,
+    *,
+    articles_count: int = 0,
+    total_reads: int = 0,
+    followers_count: int = 0,
 ) -> AuthorResponse:
     socials: dict[str, Any] = author.social_links or {}
     return AuthorResponse(
@@ -96,7 +105,7 @@ def author_to_response(
         tone=author_tone(author.slug),
         articles_count=articles_count,
         total_reads=format_compact(total_reads),
-        followers_count=0,
+        followers_count=followers_count,
         socials=socials,
         created_at=author.created_at,
     )
@@ -123,6 +132,31 @@ def tag_to_response(tag: Tag, *, article_count: int = 0) -> TagResponse:
         name=tag.name,
         article_count=article_count,
         created_at=tag.created_at,
+    )
+
+
+def topic_to_response(
+    topic: Topic, *, followed_at: datetime | None = None
+) -> TopicResponse:
+    return TopicResponse(
+        id=topic.id,
+        slug=topic.slug,
+        name=topic.name,
+        description=topic.description or "",
+        followed_at=followed_at.isoformat() if followed_at else None,
+    )
+
+
+def reading_history_to_response(
+    entry: ReadingHistory, article: Article
+) -> ReadingHistoryEntryResponse:
+    """One history row plus the full article payload the reader UI renders."""
+    return ReadingHistoryEntryResponse(
+        article_id=entry.article_id,
+        progress_percent=entry.progress_percent,
+        completed=entry.completed,
+        last_read_at=entry.last_read_at,
+        article=article_to_response(article),
     )
 
 

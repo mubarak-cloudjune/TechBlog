@@ -48,16 +48,26 @@ class AuthorService:
         rows, total = self.authors.list_with_stats(page=page, page_size=page_size, search=search)
         return (
             [
-                author_to_response(author, articles_count=articles, total_reads=reads)
-                for author, articles, reads in rows
+                author_to_response(
+                    author,
+                    articles_count=articles,
+                    total_reads=reads,
+                    followers_count=followers,
+                )
+                for author, articles, reads, followers in rows
             ],
             total,
         )
 
     def get_detail(self, slug: str) -> AuthorResponse:
         author = self.get_by_slug(slug)
-        articles_count, total_reads = self.authors.stats(author.id)
-        return author_to_response(author, articles_count=articles_count, total_reads=total_reads)
+        articles_count, total_reads, followers_count = self.authors.stats(author.id)
+        return author_to_response(
+            author,
+            articles_count=articles_count,
+            total_reads=total_reads,
+            followers_count=followers_count,
+        )
 
     def get_model(self, author_id: uuid.UUID) -> Author:
         author = self.authors.get_by_id(author_id)

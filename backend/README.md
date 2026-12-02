@@ -1,6 +1,6 @@
-# Aether Journal API
+# Tech Blog API
 
-FastAPI backend for the Aether Journal reading platform.
+FastAPI backend for the Tech Blog reading platform.
 
 - **Phase 1** — modular foundation: versioned API, the original article CRUD,
   health probes, centralized errors, structured logging and Alembic migrations.
@@ -10,6 +10,9 @@ FastAPI backend for the Aether Journal reading platform.
 - **Phase 3** — publishing: JSONB articles, separate author profiles, categories
   and tags, the draft/review/publish/archive workflow, PostgreSQL full-text
   search, featured and trending discovery, and the React integration.
+- **Phase 4** — reader interactions: bookmarks, likes with a transactional
+  counter, reading history and progress, persistent topic interests, author
+  following, and an authenticated reader dashboard.
 
 ## Layout
 
@@ -147,7 +150,7 @@ nothing for a third-party page to forge.
 `backend/.devmail/outbox.jsonl`:
 
 ```json
-{"createdAt": "...", "to": "sameen@example.com", "subject": "Verify your Aether Journal email address", "code": "482910", "expiresInMinutes": 1440}
+{"createdAt": "...", "to": "sameen@example.com", "subject": "Verify your Tech Blog email address", "code": "482910", "expiresInMinutes": 1440}
 ```
 
 Read it to get the verification code or the password-reset OTP. With
@@ -259,6 +262,79 @@ table and endpoints are kept. Downgrade drops only the Phase 3 objects.
 The React app (`~/Downloads/aether-journal`) switches to these endpoints with
 `VITE_DATA_MODE=api` and `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1`.
 Recommendations, newsletter and contact stay on mock data (later phases).
+
+## Reader interactions (Phase 4)
+
+### Schema
+
+| Table | Key constraints |
+|---|---|
+| `bookmarks` | unique `(user_id, article_id)`, indexes on both sides and `(user_id, created_at)` |
+| `likes` | unique `(user_id, article_id)`, indexes on both sides and `(user_id, created_at)` |
+| `reading_history` | unique `(user_id, article_id)`, CHECK `progress_percent BETWEEN 0 AND 100`, index `(user_id, last_read_at)` |
+| `topics` | unique `slug` and `name`; twelve curated rows seeded by the migration |
+| `user_topics` | composite primary key `(user_id, topic_id)` |
+| `author_followers` | composite primary key `(user_id, author_id)`, index on `author_id` |
+
+Every user/article link is `ON DELETE CASCADE` (an account or an article takes
+its interactions with it). All writes are scoped to the authenticated caller;
+no endpoint accepts a user id.
+
+### Endpoints
+
+| Method | Path | Notes |
+|---|---|---|
+| POST/DELETE | `/api/v1/articles/{id}/bookmark` | idempotent; 404 for an invisible article |
+| GET | `/api/v1/users/me/bookmarks` | paginated `Article` page, newest first |
+| POST/DELETE | `/api/v1/articles/{id}/like` | returns `liked` + recomputed `likesCount` |
+| GET | `/api/v1/articles/{id}/like-status` | public count; `liked` only for its owner |
+| GET | `/api/v1/users/me/likes` | read side of the like model |
+| PUT | `/api/v1/users/me/reading-history/{article_id}` | upsert `progressPercent`/`completed` |
+| GET/DELETE | `/api/v1/users/me/reading-history` | paginated entries / clear all |
+| GET | `/api/v1/topics` | curated catalogue |
+| GET/PUT | `/api/v1/users/me/topics` | replace selection (`topicSlugs` or `topicIds`) |
+| POST/DELETE | `/api/v1/users/me/topics/{topic_id}` | follow/unfollow one topic |
+| POST/DELETE | `/api/v1/authors/{id}/follow` | returns derived `followersCount` |
+| GET | `/api/v1/authors/{id}/follow-status` | public count; `following` for its owner |
+| GET | `/api/v1/users/me/followed-authors` | public author profiles |
+| GET | `/api/v1/users/me/dashboard` | live counts + capped lists |
+
+### Consistency rules
+
+* `articles.likes_count` is a cache of the `likes` table. A like/unlike locks the
+  article row (`SELECT ... FOR UPDATE`), inserts/deletes, recounts the table and
+  writes the counter in one transaction, so concurrent requests cannot drift it.
+  Clients cannot set it: `PATCH /articles/{id}` rejects `likesCount` with 422.
+  The migration reconciles existing counters from the (empty) table.
+* Inserts use `ON CONFLICT DO NOTHING` on the unique keys, making duplicate
+  bookmarks/likes/follows safe at the database level, not just in the service.
+* Reading progress is an upsert on `(user_id, article_id)`. It is monotonic (a
+  lower report never reduces stored progress) and `completed` is sticky;
+  reaching 100% completes the article.
+* `PUT /users/me/topics` deletes and re-inserts in one transaction; unknown ids
+  or slugs return 422 `UNKNOWN_TOPICS` and leave the old selection untouched.
+* `followersCount` is a correlated count over `author_followers`, never stored.
+
+### Migration
+
+`e5b8d2f4a1c6` adds the six tables, their indexes and constraints, and seeds the
+twelve topics with deterministic UUIDv5 ids (`uuid5(NAMESPACE_URL,
+"aether:topic:<slug>")`, `ON CONFLICT (slug) DO NOTHING`). It alters no existing
+column; downgrade drops only the Phase 4 tables.
+
+```bash
+cd backend
+alembic upgrade head
+alembic downgrade d4a7c1e9f2b8   # rollback; drops only the reader tables
+```
+
+### Frontend
+
+The React app uses `src/services/readerService.ts` and `src/hooks/useReader.ts`:
+TanStack Query for server lists, the persisted Zustand store for optimistic UI,
+reconciliation on load, and rollback plus an error banner when a mutation fails.
+Signed-out visitors keep the original local-only behaviour; a signed-in session
+is hydrated from the backend once and then kept in sync.
 
 ## API compatibility
 

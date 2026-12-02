@@ -19,7 +19,7 @@ from app.repositories.auth_session_repository import AuthSessionRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.user import UserUpdateRequest
 
-logger = logging.getLogger("aether.users")
+logger = logging.getLogger("techblog.users")
 
 
 class UserService:

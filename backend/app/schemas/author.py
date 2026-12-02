@@ -116,3 +116,25 @@ class AuthorListResponse(CamelModel):
     page: int
     page_size: int
     total_pages: int
+
+
+class FollowResponse(CamelModel):
+    """Result of following/unfollowing an author."""
+
+    author_id: uuid.UUID
+    following: bool
+    followers_count: int = Field(..., ge=0, description="Derived from `author_followers`.")
+
+
+class FollowStatusResponse(CamelModel):
+    author_id: uuid.UUID
+    following: bool = Field(
+        ...,
+        description="False for anonymous callers; a follow status is only exposed to its owner.",
+    )
+    followers_count: int = Field(..., ge=0)
+
+
+class FollowedAuthorListResponse(CamelModel):
+    items: list[AuthorResponse]
+    total: int

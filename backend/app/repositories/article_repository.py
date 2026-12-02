@@ -36,6 +36,19 @@ def trending_score_expression():
     return Article.views_count + LIKE_WEIGHT * Article.likes_count
 
 
+def eager_article_options() -> tuple[Any, ...]:
+    """Loader options every article query needs before serialization.
+
+    Shared with the reader repositories (bookmarks, likes, history) so no query
+    ever triggers a lazy load per row.
+    """
+    return (
+        selectinload(Article.category),
+        selectinload(Article.author),
+        selectinload(Article.tags),
+    )
+
+
 class ArticleRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -45,11 +58,7 @@ class ArticleRepository:
     # ---------------------------------------------------------------- loading
     @staticmethod
     def _eager() -> tuple[Any, ...]:
-        return (
-            selectinload(Article.category),
-            selectinload(Article.author),
-            selectinload(Article.tags),
-        )
+        return eager_article_options()
 
     def get_by_id(self, article_id: uuid.UUID) -> Article | None:
         return self.db.scalars(
@@ -59,6 +68,16 @@ class ArticleRepository:
     def get_by_slug(self, slug: str) -> Article | None:
         return self.db.scalars(
             select(Article).options(*self._eager()).where(Article.slug == slug)
+        ).first()
+
+    def lock_by_id(self, article_id: uuid.UUID) -> Article | None:
+        """Read the row with `SELECT ... FOR UPDATE` (no-op on SQLite).
+
+        Used by the like endpoints so concurrent requests serialise on the
+        article row before the counter is recomputed.
+        """
+        return self.db.scalars(
+            select(Article).where(Article.id == article_id).with_for_update()
         ).first()
 
     def slug_exists(self, slug: str, *, exclude_id: uuid.UUID | None = None) -> bool:

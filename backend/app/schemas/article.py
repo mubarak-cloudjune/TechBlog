@@ -33,7 +33,7 @@ class CodeBlock(CamelModel):
 
     filename: str = Field(..., min_length=1, max_length=255, examples=["example.py"])
     language: str = Field(..., min_length=1, max_length=50, examples=["python"])
-    code: str = Field(..., min_length=1, max_length=20_000, examples=["print('Hello Aether')"])
+    code: str = Field(..., min_length=1, max_length=20_000, examples=["print('Hello Tech Blog')"])
 
 
 class ArticleSection(CamelModel):

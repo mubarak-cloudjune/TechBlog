@@ -21,6 +21,7 @@ from app.models.article import Article
 from app.models.author import Author
 from app.models.category import Category
 from app.models.tag import Tag
+from app.models.topic import Topic
 from app.models.user import User
 
 PASSWORD = "correct-horse-battery-9"
@@ -32,6 +33,23 @@ CANONICAL = (
     ("software-engineering", "Software Engineering"),
 )
 TAGS = ("Inference", "Transformers", "Testing")
+
+#: The curated topics the Phase 4 migration seeds. The tests build their schema
+#: with `create_all`, so they seed the same rows here.
+TOPICS = (
+    ("artificial-intelligence", "Artificial Intelligence", "Foundation models and inference"),
+    ("generative-ai", "Generative AI", "RAG, agents and multimodal systems"),
+    ("python", "Python", "Async runtimes and ML tooling"),
+    ("react", "React", "Concurrent UI and state patterns"),
+    ("javascript", "JavaScript & TypeScript", "V8 engines and type systems"),
+    ("backend-development", "Backend Development", "APIs, queues and storage engines"),
+    ("machine-learning", "Machine Learning", "Fine-tuning and training math"),
+    ("cloud-computing", "Cloud Computing", "Edge isolates and multi-region topology"),
+    ("devops", "DevOps", "eBPF, Kubernetes and telemetry"),
+    ("system-design", "System Design", "Consensus, sharding and scale"),
+    ("cybersecurity", "Cybersecurity", "Zero-trust and cryptography"),
+    ("emerging-tech", "Emerging Tech", "WebGPU, formal verification and edge"),
+)
 
 
 def make_user(*, role: str = "reader", name: str = "Test User", email: str | None = None) -> User:
@@ -90,6 +108,25 @@ def seed_catalog() -> None:
         session.commit()
 
 
+def seed_topics() -> dict[str, uuid.UUID]:
+    """Insert the curated topics; returns slug -> id."""
+    with Session(engine) as session:
+        for slug, name, description in TOPICS:
+            if session.scalars(select(Topic).where(Topic.slug == slug)).first() is None:
+                session.add(Topic(slug=slug, name=name, description=description))
+        session.commit()
+        return {
+            topic.slug: topic.id
+            for topic in session.scalars(select(Topic)).all()
+        }
+
+
+def published_article(client, author_user: User, editor: User, **overrides: Any) -> dict[str, Any]:
+    """Create and publish an article through the real workflow endpoints."""
+    article = create_article(client, author_user, **overrides)
+    return publish(client, article["id"], editor)
+
+
 def set_counts(article_id: uuid.UUID | str, *, views: int = 0, likes: int = 0) -> None:
     identifier = uuid.UUID(str(article_id))
     with Session(engine) as session:
@@ -124,7 +161,7 @@ def article_payload(**overrides: Any) -> dict[str, Any]:
                 "codeBlock": {
                     "filename": "example.py",
                     "language": "python",
-                    "code": "print('Hello Aether')",
+                    "code": "print('Hello Tech Blog')",
                 },
             },
         ],

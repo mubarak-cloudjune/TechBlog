@@ -12,19 +12,19 @@ from pydantic import BaseModel, Field
 
 
 class ServiceInfo(BaseModel):
-    message: str = Field(..., examples=["Aether Journal API is running!"])
-    service: str = Field(..., examples=["aether-journal-api"])
+    message: str = Field(..., examples=["Tech Blog API is running!"])
+    service: str = Field(..., examples=["tech-blog-api"])
     version: str = Field(..., examples=["1.0.0"])
 
 
 class HealthResponse(BaseModel):
     status: Literal["healthy"] = "healthy"
-    service: str = Field(..., examples=["aether-journal-api"])
+    service: str = Field(..., examples=["tech-blog-api"])
     version: str = Field(..., examples=["1.0.0"])
 
 
 class ReadinessResponse(BaseModel):
     status: Literal["ready", "degraded"] = Field(..., examples=["ready"])
-    service: str = Field(..., examples=["aether-journal-api"])
+    service: str = Field(..., examples=["tech-blog-api"])
     version: str = Field(..., examples=["1.0.0"])
     database: Literal["up", "down"] = Field(..., examples=["up"])

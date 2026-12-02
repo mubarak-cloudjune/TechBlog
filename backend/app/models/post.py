@@ -1,6 +1,6 @@
 """Post entity (table `posts`).
 
-Phase 1 keeps the original `posts` table untouched. The richer Aether Journal
+Phase 1 keeps the original `posts` table untouched. The richer Tech Blog
 article model (JSONB content, slug, tags, relationships) arrives in a later
 phase via a new migration on this same table set.
 """

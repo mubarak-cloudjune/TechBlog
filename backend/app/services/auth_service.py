@@ -31,7 +31,7 @@ from app.repositories.user_repository import UserRepository
 from app.schemas.auth import SigninRequest, SignupRequest, TokenResponse
 from app.schemas.user import UserCreate
 
-logger = logging.getLogger("aether.auth")
+logger = logging.getLogger("techblog.auth")
 
 INVALID_CREDENTIALS = "Invalid email or password"
 

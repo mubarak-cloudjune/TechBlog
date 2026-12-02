@@ -1,0 +1,68 @@
+# Tech Blog — local development stack
+#
+#   cp .env.example .env      # then edit SECRET_KEY and passwords
+#   docker compose up --build
+#
+# Web client: http://localhost:5173
+# API:        http://localhost:8000  (docs at /docs)
+# Postgres:   localhost:5432
+#
+# This stack is for development. For production, run the images behind TLS,
+# set ENVIRONMENT=production (Secure cookies are then enforced) and use real
+# email and secret values.
+name: tech-blog
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tech_blog}
+      POSTGRES_USER: ${POSTGRES_USER:-tech_blog}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tech_blog_dev_pw}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-tech_blog}:${POSTGRES_PASSWORD:-tech_blog_dev_pw}@db:5432/${POSTGRES_DB:-tech_blog}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env (python -c "import secrets; print(secrets.token_urlsafe(48))")}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      EXTRA_CORS_ORIGINS: ${EXTRA_CORS_ORIGINS:-[]}
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-file}
+      DEV_MAIL_DIR: /tmp/devmail
+      EMAIL_FROM: ${EMAIL_FROM:-Tech Blog <no-reply@techblog.local>}
+      CONTACT_INBOX: ${CONTACT_INBOX:-editors@techblog.local}
+      EXPOSE_DEV_CODES: ${EXPOSE_DEV_CODES:-true}
+      COOKIE_SECURE: "false"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000/api/v1}
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

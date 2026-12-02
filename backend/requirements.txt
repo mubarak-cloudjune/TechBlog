@@ -1,4 +1,4 @@
-# Aether Journal API — dependencies (Python 3.11+)
+# Tech Blog API — dependencies (Python 3.11+)
 # Install: python -m pip install -r requirements.txt
 
 # --- Web framework -----------------------------------------------------------

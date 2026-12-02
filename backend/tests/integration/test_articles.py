@@ -86,7 +86,7 @@ def test_create_draft_matches_the_frontend_article_contract(
     assert created["sections"][1]["codeBlock"] == {
         "filename": "example.py",
         "language": "python",
-        "code": "print('Hello Aether')",
+        "code": "print('Hello Tech Blog')",
     }
 
 

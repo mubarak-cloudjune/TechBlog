@@ -1,75 +1,59 @@
-# React + TypeScript + Vite
+# Tech Blog — Light Editorial Technology Publication
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A production-ready React + TypeScript + Vite web application implementing the **Tech Blog** light-mode technical editorial design system.
 
-Currently, two official plugins are available:
+## Tech Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **React 18 + TypeScript 5** (Strict mode enabled)
+- **Vite 6** with route-level lazy loading and manual vendor chunk splitting
+- **Tailwind CSS 3** with warm ivory editorial palette (`#FAF8F5` canvas, `#FFFFFF` cards, `#E6E1D8` stone hairlines, `#2563EB` cobalt primary, and pastel discipline accents)
+- **React Router v6** covering all main publication, personalization, authentication, dashboard, and error screens
+- **TanStack Query v5** for server-state caching and refetching
+- **Zustand v5** (persisted) for bookmarks, likes, followed topics/authors, reading progress history, and local demo sessions
+- **React Hook Form + Zod** for client-side schema validation
+- **Axios** with clean service abstraction (`VITE_DATA_MODE=mock` vs `VITE_DATA_MODE=api`)
+- **Lucide React**, **ESLint 9**, and **Prettier**
 
-## React Compiler
+## Getting Started
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+cp .env.example .env
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## Available Scripts
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+- `npm run dev` — Start Vite development server (`http://localhost:5173`)
+- `npm run build` — Typecheck and generate production bundle in `dist/`
+- `npm run preview` — Preview the production build locally
+- `npm run typecheck` — Run `tsc --noEmit`
+- `npm run lint` — Run ESLint across `.ts` and `.tsx` files
+- `npm run format` — Format files with Prettier
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Project Structure
 
+```text
+src/
+├── components/
+│   ├── articles/      # ArticleCard, light-mode syntax CodeBlock
+│   ├── newsletter/    # Validated NewsletterBanner
+│   └── ui/            # Button, Badge, Input, CoverIllustration, Skeletons/Empty/ErrorBoundary
+├── constants/         # Pastel tones, 10 engineering disciplines, onboarding topics
+├── hooks/             # TanStack Query hooks & SEO document title hook
+├── layouts/           # MainLayout (sticky nav, search, mobile drawer, footer) & AuthLayout
+├── pages/             # All route-level screens + auth/ sub-routes
+├── routes/            # Lazy-loaded AppRouter configuration
+├── schemas/           # Zod validation schemas
+├── services/          # Axios client, articleService, authService, and mock/ dataset
+├── store/             # Zustand persisted reader state
+├── types/             # TypeScript interfaces
+└── utils/             # Classname and formatting helpers
 ```
+
+## Connecting a Live Backend API
+
+By default, `.env.example` sets `VITE_DATA_MODE=mock` so every page, filter, bookmark, recommendation engine, and form works immediately in the browser without external servers. To connect a live REST API:
+
+1. Set `VITE_DATA_MODE=api` and `VITE_API_BASE_URL=https://api.yourdomain.com/v1` in `.env`.
+2. Implement the endpoints referenced in `src/services/articleService.ts` and `src/services/authService.ts`.

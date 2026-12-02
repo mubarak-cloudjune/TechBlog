@@ -22,13 +22,16 @@ from typing import Any, Protocol
 
 from app.core.config import get_settings
 
-logger = logging.getLogger("aether.email")
+logger = logging.getLogger("techblog.email")
 
 
 class EmailSender(Protocol):
     """Minimal contract every email adapter implements."""
 
     def send_code(self, *, recipient: str, subject: str, code: str, expires_in_minutes: int) -> None:
+        ...
+
+    def send_notification(self, *, recipient: str, subject: str, body: str) -> None:
         ...
 
 
@@ -49,7 +52,7 @@ class FileEmailSender:
             "code": code,
             "expiresInMinutes": expires_in_minutes,
             "body": (
-                f"Your Aether Journal code is {code}. "
+                f"Your Tech Blog code is {code}. "
                 f"It expires in {expires_in_minutes} minutes. "
                 "If you did not request this, you can ignore this message."
             ),
@@ -65,12 +68,35 @@ class FileEmailSender:
             extra={"kind": "email", "recipient_domain": recipient.partition("@")[2]},
         )
 
+    def send_notification(self, *, recipient: str, subject: str, body: str) -> None:
+        message: dict[str, Any] = {
+            "createdAt": datetime.now(timezone.utc).isoformat(),
+            "to": recipient,
+            "from": get_settings().email_from,
+            "subject": subject,
+            "body": body,
+        }
+
+        self.outbox_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.outbox_path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(message) + "\n")
+
+        logger.info(
+            "notification queued",
+            extra={"kind": "email", "recipient_domain": recipient.partition("@")[2]},
+        )
+
 
 class NullEmailSender:
     """Discards messages (used when no mailbox should be touched)."""
 
     def send_code(
         self, *, recipient: str, subject: str, code: str, expires_in_minutes: int
+    ) -> None:  # pragma: no cover - trivial
+        return None
+
+    def send_notification(
+        self, *, recipient: str, subject: str, body: str
     ) -> None:  # pragma: no cover - trivial
         return None
 

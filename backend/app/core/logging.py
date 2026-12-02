@@ -16,7 +16,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 REQUEST_ID_HEADER = "X-Request-ID"
-_LOGGER_NAME = "aether"
+_LOGGER_NAME = "techblog"
 
 
 class JsonFormatter(logging.Formatter):

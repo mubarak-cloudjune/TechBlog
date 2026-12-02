@@ -18,7 +18,7 @@ def test_liveness_matches_documented_contract(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.json() == {
         "status": "healthy",
-        "service": "aether-journal-api",
+        "service": "tech-blog-api",
         "version": "2.0.0",
     }
 
@@ -42,7 +42,7 @@ def test_service_banner(client: TestClient) -> None:
     response = client.get("/")
 
     assert response.status_code == 200
-    assert response.json()["service"] == "aether-journal-api"
+    assert response.json()["service"] == "tech-blog-api"
 
 
 def test_legacy_db_probe_still_works(client: TestClient) -> None:

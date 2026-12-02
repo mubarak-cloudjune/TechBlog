@@ -1,4 +1,4 @@
-"""Aether Journal API application entry point.
+"""Tech Blog API application entry point.
 
 Run from the `backend/` directory:
 
@@ -25,7 +25,7 @@ from app.core.exceptions import register_exception_handlers
 from app.core.logging import REQUEST_ID_HEADER, RequestLoggingMiddleware, configure_logging
 from app.database.connection import engine
 
-logger = logging.getLogger("aether.app")
+logger = logging.getLogger("techblog.app")
 
 OPENAPI_TAGS: list[dict[str, object]] = [
     {
@@ -79,16 +79,80 @@ OPENAPI_TAGS: list[dict[str, object]] = [
         "name": "Tags",
         "description": "Public tags and article-tag links; management requires editor/admin.",
     },
+    {
+        "name": "Bookmarks",
+        "description": (
+            "The signed-in reader's saved articles. Bookmarking is idempotent and "
+            "private to its owner; only articles the caller may read are listed."
+        ),
+    },
+    {
+        "name": "Likes",
+        "description": (
+            "Article likes. The public total lives on the article (`likesCount`) "
+            "and is recomputed transactionally from the like records; a reader's "
+            "own like state is only exposed to that reader."
+        ),
+    },
+    {
+        "name": "Reading History",
+        "description": (
+            "Per-reader reading progress: one upserted row per article, 0–100%, "
+            "completion tracking, `lastReadAt`, and a clear-history operation. "
+            "Scoped to the authenticated caller."
+        ),
+    },
+    {
+        "name": "Topics",
+        "description": (
+            "Curated interest topics and the reader's persisted selection "
+            "(onboarding interests). Replace is transactional; unknown topics "
+            "are rejected."
+        ),
+    },
+    {
+        "name": "Author Following",
+        "description": (
+            "Follow/unfollow author profiles. The public `followersCount` on every "
+            "author payload is derived from these records."
+        ),
+    },
+    {
+        "name": "User Dashboard",
+        "description": (
+            "One authenticated summary of the caller's reading activity: live "
+            "counts, recent reads, recent bookmarks, followed authors and topics."
+        ),
+    },
+    {
+        "name": "Newsletter",
+        "description": (
+            "Public newsletter subscription and unsubscribe. Idempotent, with "
+            "persisted subscriptions and non-enumerating unsubscribe responses."
+        ),
+    },
+    {
+        "name": "Contact",
+        "description": (
+            "Public editorial contact form. Submissions are persisted and "
+            "returned with a support reference."
+        ),
+    },
 ]
 
 API_DESCRIPTION = """
-Backend API for the Aether Journal digital reading platform.
+Backend API for the Tech Blog digital reading platform.
 
-**Phase 3 scope** — the publishing system on top of the Phase 1 foundation and
-the Phase 2 authentication: JSONB-structured articles, separate author profiles,
-categories, tags, the draft/review/publish/archive workflow, PostgreSQL
-full-text search, featured and trending discovery, and the React frontend wired
-to these endpoints.
+**Phase 6 scope** — the integrated publication: the Phase 1–4 surface plus the
+public newsletter and editorial contact flows, with persisted subscriptions and
+contact messages.
+
+**Reader scope** — persistent reader interactions on top of the Phase 1–3
+foundation: bookmarks, likes with a transactionally maintained counter, reading
+history and progress, curated topics with a persisted reader selection, author
+following with a derived follower count, and a dashboard that summarises the
+caller's activity. Every reader endpoint derives the user from the session and
+accepts no user id from the client.
 
 **Roles** — `reader` (default), `author` (writes their own articles), `editor`
 and `admin` (review, publish, archive, feature, manage taxonomy). Roles are

@@ -26,9 +26,13 @@ from app.services.article_service import ArticleService
 from app.services.auth_service import AuthService
 from app.services.author_service import AuthorService
 from app.services.category_service import CategoryService
+from app.services.communication_service import CommunicationService
+from app.services.follow_service import FollowService
 from app.services.health_service import HealthService
 from app.services.post_service import PostService
+from app.services.reader_service import ReaderService
 from app.services.tag_service import TagService
+from app.services.topic_service import TopicService
 from app.services.user_service import UserService
 from app.services.verification_service import VerificationService
 
@@ -162,6 +166,22 @@ def get_tag_service(db: SessionDep) -> TagService:
     return TagService(db)
 
 
+def get_reader_service(db: SessionDep) -> ReaderService:
+    return ReaderService(db)
+
+
+def get_topic_service(db: SessionDep) -> TopicService:
+    return TopicService(db)
+
+
+def get_follow_service(db: SessionDep) -> FollowService:
+    return FollowService(db)
+
+
+def get_communication_service(db: SessionDep) -> CommunicationService:
+    return CommunicationService(db)
+
+
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 VerificationServiceDep = Annotated[VerificationService, Depends(get_verification_service)]
@@ -171,3 +191,9 @@ ArticleServiceDep = Annotated[ArticleService, Depends(get_article_service)]
 AuthorServiceDep = Annotated[AuthorService, Depends(get_author_service)]
 CategoryServiceDep = Annotated[CategoryService, Depends(get_category_service)]
 TagServiceDep = Annotated[TagService, Depends(get_tag_service)]
+ReaderServiceDep = Annotated[ReaderService, Depends(get_reader_service)]
+TopicServiceDep = Annotated[TopicService, Depends(get_topic_service)]
+FollowServiceDep = Annotated[FollowService, Depends(get_follow_service)]
+CommunicationServiceDep = Annotated[
+    CommunicationService, Depends(get_communication_service)
+]

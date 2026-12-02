@@ -24,12 +24,12 @@ settings = get_settings()
     "/",
     response_model=ServiceInfo,
     summary="Service banner",
-    description="Confirms that the Aether Journal API process is running.",
+    description="Confirms that the Tech Blog API process is running.",
     responses={200: {"description": "The API is running."}},
 )
 def service_info() -> ServiceInfo:
     return ServiceInfo(
-        message="Aether Journal API is running!",
+        message="Tech Blog API is running!",
         service=settings.service_name,
         version=settings.app_version,
     )

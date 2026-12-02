@@ -13,9 +13,9 @@ def test_swagger_and_redoc_are_served(client: TestClient) -> None:
 def test_openapi_metadata(client: TestClient) -> None:
     schema = client.get("/openapi.json").json()
 
-    assert schema["info"]["title"] == "Aether Journal API"
+    assert schema["info"]["title"] == "Tech Blog API"
     assert schema["info"]["version"] == "2.0.0"
-    assert "Aether Journal digital reading platform" in schema["info"]["description"]
+    assert "Tech Blog digital reading platform" in schema["info"]["description"]
 
 
 def test_versioned_endpoints_are_documented(client: TestClient) -> None:
@@ -42,9 +42,14 @@ def test_versioned_endpoints_are_documented(client: TestClient) -> None:
     ):
         assert documented in paths, documented
 
-    assert "/api/v1/posts" in paths
-    assert "/api/v1/posts" in paths
-    assert "/api/v1/posts/{post_id}" in paths
+    for reader_path in (
+        "/api/v1/posts",
+        "/api/v1/posts/{post_id}",
+        "/api/v1/newsletter/subscribe",
+        "/api/v1/newsletter/unsubscribe",
+        "/api/v1/contact",
+    ):
+        assert reader_path in paths, reader_path
     assert "/health" in paths
     assert "/health/ready" in paths
 
@@ -70,6 +75,14 @@ def test_documented_operations_have_summaries_and_tags(client: TestClient) -> No
         "Authors",
         "Categories",
         "Tags",
+        "Bookmarks",
+        "Likes",
+        "Reading History",
+        "Topics",
+        "Author Following",
+        "User Dashboard",
+        "Newsletter",
+        "Contact",
     }
 
     for path, operations in schema["paths"].items():
