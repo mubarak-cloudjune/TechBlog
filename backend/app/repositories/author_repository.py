@@ -89,6 +89,9 @@ class AuthorRepository:
         ]
         return rows, total
 
+    def count_all(self) -> int:
+        return int(self.db.scalar(select(func.count()).select_from(Author)) or 0)
+
     def stats_for(
         self, author_ids: list[uuid.UUID]
     ) -> dict[uuid.UUID, tuple[int, int, int]]:

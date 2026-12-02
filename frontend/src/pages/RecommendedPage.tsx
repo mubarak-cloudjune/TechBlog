@@ -14,19 +14,16 @@ import { cn } from '@/utils/formatters';
 export default function RecommendedPage() {
   useDocumentTitle('Recommended For You', 'Personalized engineering reading stream calibrated to your followed topics and reading history.');
   const followedTopics = useAppStore((s) => s.followedTopics);
-  const readingHistory = useAppStore((s) => s.readingHistory);
   const { toggleTopic } = useReaderActions();
 
   const {
-    data: recommended = [],
+    data: feed,
     isLoading,
     isFetching,
     isError,
     refetch,
-  } = useRecommendedArticlesQuery(
-    followedTopics,
-    readingHistory.map((h) => h.articleId)
-  );
+  } = useRecommendedArticlesQuery();
+  const recommended = feed?.items ?? [];
   const { data: authors = [] } = useAuthorsQuery();
   const authorMap = Object.fromEntries(authors.map((a) => [a.id, a]));
 
@@ -43,8 +40,18 @@ export default function RecommendedPage() {
               Recommended For You
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-secondary">
-              Ranked dynamically from your {followedTopics.length} followed topics and{' '}
-              {readingHistory.length} recently read articles.
+              {feed?.personalized ? (
+                <>
+                  Ranked from your {feed.signals.followedTopics} followed topics,{' '}
+                  {feed.signals.followedAuthors} authors, {feed.signals.likedArticles} likes and{' '}
+                  {feed.signals.readArticles} reads.
+                </>
+              ) : (
+                <>
+                  A popularity and freshness fallback. Follow a few topics or authors to make this
+                  feed personal.
+                </>
+              )}
             </p>
           </div>
 
@@ -99,12 +106,12 @@ export default function RecommendedPage() {
         <ErrorState onRetry={() => refetch()} />
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {recommended.map((article) => (
+          {recommended.map(({ article, reasons }) => (
             <ArticleCard
               key={article.id}
               article={article}
               author={authorMap[article.authorId]}
-              reasonTag={`Curated • ${article.categoryLabel}`}
+              reasonTag={reasons[0] ?? `Curated • ${article.categoryLabel}`}
             />
           ))}
         </div>

@@ -17,6 +17,14 @@ def _refresh(client: TestClient):
     return client.post("/api/v1/auth/refresh", headers=csrf_headers(client))
 
 
+def _replace_cookie(client: TestClient, name: str, value: str, *, path: str) -> None:
+    """Replace a cookie regardless of the domain httpx stored it under."""
+    for cookie in list(client.cookies.jar):
+        if cookie.name == name:
+            client.cookies.jar.clear(cookie.domain, cookie.path, cookie.name)
+    client.cookies.set(name, value, path=path)
+
+
 def test_me_requires_a_session(client: TestClient) -> None:
     response = client.get("/api/v1/auth/me")
 
@@ -36,7 +44,7 @@ def test_me_rejects_an_expired_access_token(client: TestClient, signed_up: dict)
     expired = create_access_token(
         subject=signed_up["user"]["id"], expires_delta=timedelta(seconds=-5)
     )
-    client.cookies.set("aether_access_token", expired, path="/")
+    _replace_cookie(client, "aether_access_token", expired, path="/")
 
     response = client.get("/api/v1/auth/me")
 
@@ -72,14 +80,14 @@ def test_replaying_a_rotated_refresh_token_revokes_every_session(
     newest = client.cookies.get("aether_refresh_token")
     assert newest != stale
 
-    client.cookies.set("aether_refresh_token", stale, path="/api/v1/auth")
+    _replace_cookie(client, "aether_refresh_token", stale, path="/api/v1/auth")
     replay = _refresh(client)
 
     assert replay.status_code == 401
     assert replay.json()["error"]["code"] == "REFRESH_TOKEN_REUSED"
 
     # Theft detected: the legitimate token is revoked too.
-    client.cookies.set("aether_refresh_token", newest, path="/api/v1/auth")
+    _replace_cookie(client, "aether_refresh_token", newest, path="/api/v1/auth")
     assert _refresh(client).status_code == 401
 
 
@@ -216,7 +224,8 @@ def test_an_access_token_cannot_be_used_as_a_refresh_token(
 ) -> None:
     access = client.cookies.get("aether_access_token")
 
-    client.cookies.set("aether_refresh_token", access, path="/api/v1/auth")
+    assert access is not None
+    _replace_cookie(client, "aether_refresh_token", access, path="/api/v1/auth")
 
     assert _refresh(client).status_code == 401
 

@@ -91,6 +91,22 @@ class Settings(BaseSettings):
     rate_limit_otp_verify_window_seconds: int = 300
     rate_limit_resend_verification: int = 3
     rate_limit_resend_verification_window_seconds: int = 900
+    rate_limit_ai_metadata: int = 10
+    rate_limit_ai_metadata_window_seconds: int = 300
+
+    # --- AI (Google Gemini) ---------------------------------------------------
+    # Server-side only. The frontend never receives this key; when it is unset
+    # the AI endpoints fail closed with 503 AI_NOT_CONFIGURED.
+    gemini_api_key: str | None = Field(
+        default=None,
+        description="Google Gemini API key. Kept exclusively on the backend.",
+    )
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_embedding_model: str = "text-embedding-004"
+    gemini_api_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    gemini_timeout_seconds: float = 20.0
+    gemini_max_input_chars: int = 20_000
+    gemini_max_output_tokens: int = 1024
 
     # --- Email ----------------------------------------------------------------
     # `file` writes messages to `dev_mail_dir` (development adapter); `null`
@@ -146,6 +162,11 @@ class Settings(BaseSettings):
         if self.expose_dev_codes is not None:
             return self.expose_dev_codes and not self.is_production
         return self.environment == "development"
+
+    @property
+    def gemini_enabled(self) -> bool:
+        """True only when a server-side Gemini key has been configured."""
+        return bool(self.gemini_api_key and self.gemini_api_key.strip())
 
     @property
     def access_token_expire_seconds(self) -> int:

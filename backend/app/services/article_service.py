@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError
+from app.core.exceptions import AuthorizationError, ConflictError, NotFoundError, ValidationAppError
 from app.core.permissions import (
     EDITORIAL_ROLES,
     WRITING_ROLES,
@@ -70,6 +70,7 @@ class ArticleService:
         search: str | None = None,
         featured: bool | None = None,
         include_unpublished: bool = False,
+        statuses: list[str] | None = None,
     ) -> tuple[list[Article], int]:
         return self.articles.list_paginated(
             page=page,
@@ -82,6 +83,72 @@ class ArticleService:
             author_slug=author_slug,
             search=search,
             featured=featured,
+            statuses=statuses,
+        )
+
+    def list_owned(
+        self,
+        current_user: User,
+        *,
+        page: int,
+        page_size: int,
+        statuses: list[str] | None = None,
+    ) -> tuple[list[Article], int]:
+        """Studio listing: the caller's own work, or every article for editorial.
+
+        Authors only ever see their own rows. Editors/admins get the whole
+        workspace so they can find submissions waiting for review.
+        """
+        if is_editorial(current_user):
+            return self.articles.list_paginated(
+                page=page,
+                page_size=page_size,
+                published_only=False,
+                sort="updated",
+                statuses=statuses,
+            )
+
+        author = self.authors.get_by_user_id(current_user.id)
+        if author is None:
+            return [], 0
+
+        return self.articles.list_paginated(
+            page=page,
+            page_size=page_size,
+            published_only=False,
+            sort="updated",
+            author_id=author.id,
+            statuses=statuses,
+        )
+
+    def get_by_id(self, article_id: uuid.UUID, viewer: User | None) -> Article:
+        """Load one article for the studio editor, enforcing preview visibility."""
+        article = self._get_or_404(article_id)
+        if article.status != ArticleStatus.PUBLISHED.value:
+            if not (is_editorial(viewer) or owns_article(article, viewer)):
+                raise NotFoundError("Article not found")
+        return article
+
+    def list_mine(
+        self,
+        current_user: User,
+        *,
+        page: int,
+        page_size: int,
+        sort: SortKey = "latest",
+        status: str | None = None,
+    ) -> tuple[list[Article], int]:
+        author = self.authors.get_by_user_id(current_user.id)
+        if author is None:
+            return [], 0
+        statuses = [status] if status else None
+        return self.articles.list_paginated(
+            page=page,
+            page_size=page_size,
+            published_only=False,
+            author_id=author.id,
+            sort=sort,
+            statuses=statuses,
         )
 
     def get_by_slug(self, slug: str, viewer: User | None) -> Article:
@@ -216,8 +283,12 @@ class ArticleService:
         return self._reload(article.id)
 
     def publish(self, article_id: uuid.UUID, current_user: User) -> Article:
-        require_roles(current_user, EDITORIAL_ROLES, action="publish articles")
         article = self._get_or_404(article_id)
+        if not (is_editorial(current_user) or owns_article(article, current_user)):
+            raise AuthorizationError(
+                "You do not have permission to publish this article.",
+                code="PERMISSION_DENIED",
+            )
         if article.status == ArticleStatus.PUBLISHED.value:
             raise ConflictError(
                 "Article is already published.",

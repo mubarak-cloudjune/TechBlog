@@ -26,13 +26,10 @@ export function useTrendingArticlesQuery() {
   });
 }
 
-export function useRecommendedArticlesQuery(
-  followedTopics: string[],
-  readArticleIds: string[]
-) {
+export function useRecommendedArticlesQuery() {
   return useQuery({
-    queryKey: ['articles', 'recommended', followedTopics, readArticleIds],
-    queryFn: () => articleService.getRecommendedArticles(followedTopics, readArticleIds),
+    queryKey: ['articles', 'recommended'],
+    queryFn: () => articleService.getRecommendationFeed(),
     staleTime: 1000 * 60 * 2,
   });
 }

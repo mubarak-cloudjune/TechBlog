@@ -25,7 +25,7 @@ from app.models.author import Author
 from app.models.category import Category
 from app.models.tag import Tag, article_tags
 
-SortKey = Literal["latest", "oldest", "popular", "most_viewed"]
+SortKey = Literal["latest", "oldest", "popular", "most_viewed", "updated"]
 
 #: Weight of a like relative to one read in the trending score.
 LIKE_WEIGHT = 5
@@ -121,10 +121,13 @@ class ArticleRepository:
         author_slug: str | None = None,
         search: str | None = None,
         featured: bool | None = None,
+        statuses: Sequence[str] | None = None,
     ) -> list[Any]:
         conditions: list[Any] = []
         if published_only:
             conditions.append(Article.status == ArticleStatus.PUBLISHED.value)
+        if statuses:
+            conditions.append(Article.status.in_(list(statuses)))
         if category:
             conditions.append(
                 Article.category_id.in_(select(Category.id).where(Category.slug == category))
@@ -159,6 +162,8 @@ class ArticleRepository:
                 Article.likes_count.desc(),
                 Article.published_at.desc().nulls_last(),
             ]
+        if sort == "updated":
+            return [Article.updated_at.desc(), Article.created_at.desc()]
         return [Article.published_at.desc().nulls_last(), Article.created_at.desc()]
 
     def _list_statement(self, conditions: Sequence[Any], sort: SortKey) -> Select:
@@ -187,6 +192,7 @@ class ArticleRepository:
         author_slug: str | None = None,
         search: str | None = None,
         featured: bool | None = None,
+        statuses: Sequence[str] | None = None,
     ) -> tuple[list[Article], int]:
         conditions = self._conditions(
             published_only=published_only,
@@ -196,12 +202,37 @@ class ArticleRepository:
             author_slug=author_slug,
             search=search,
             featured=featured,
+            statuses=statuses,
         )
         total = self._count(conditions)
         if total == 0:
             return [], 0
         stmt = self._list_statement(conditions, sort).offset((page - 1) * page_size).limit(page_size)
         return list(self.db.scalars(stmt).unique()), total
+
+    def count_all(self) -> int:
+        return int(self.db.scalar(select(func.count()).select_from(Article)) or 0)
+
+    def counts_by_status(self) -> dict[str, int]:
+        rows = self.db.execute(
+            select(Article.status, func.count()).select_from(Article).group_by(Article.status)
+        ).all()
+        return {str(status): int(count) for status, count in rows}
+
+    def recommendation_pool(self, *, limit: int = 400) -> list[Article]:
+        """Published articles used by the deterministic recommender.
+
+        Newest-first keeps the pool explainable and bounded; scoring happens in
+        the service so the same article is ranked identically on every request.
+        """
+        stmt = (
+            select(Article)
+            .options(*self._eager())
+            .where(Article.status == ArticleStatus.PUBLISHED.value)
+            .order_by(Article.published_at.desc().nulls_last(), Article.created_at.desc())
+            .limit(limit)
+        )
+        return list(self.db.scalars(stmt).unique())
 
     def trending(self, *, limit: int = 6) -> list[Article]:
         stmt = (

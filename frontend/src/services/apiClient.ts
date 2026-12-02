@@ -7,12 +7,10 @@ import axios, { AxiosError, type AxiosRequestConfig } from 'axios';
  * the article screens 404-ing.
  */
 export const DATA_MODE: 'mock' | 'api' =
-  import.meta.env.VITE_DATA_MODE === 'api' ? 'api' : 'mock';
+  import.meta.env.VITE_DATA_MODE === 'mock' ? 'mock' : 'api';
 
 export const AUTH_MODE: 'mock' | 'api' =
-  import.meta.env.VITE_AUTH_MODE === 'api' || import.meta.env.VITE_DATA_MODE === 'api'
-    ? 'api'
-    : 'mock';
+  import.meta.env.VITE_AUTH_MODE === 'mock' ? 'mock' : 'api';
 
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1';

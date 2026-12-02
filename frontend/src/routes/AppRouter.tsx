@@ -17,6 +17,9 @@ const ContactPage = lazy(() => import('@/pages/ContactPage'));
 const OnboardingInterestsPage = lazy(() => import('@/pages/OnboardingInterestsPage'));
 const OnboardingSuccessPage = lazy(() => import('@/pages/OnboardingSuccessPage'));
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'));
+const StudioPage = lazy(() => import('@/pages/StudioPage'));
+const AdminPage = lazy(() => import('@/pages/AdminPage'));
+const ArticleEditorPage = lazy(() => import('@/pages/ArticleEditorPage'));
 const SignInPage = lazy(() => import('@/pages/auth/SignInPage'));
 const SignUpPage = lazy(() => import('@/pages/auth/SignUpPage'));
 const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'));
@@ -48,6 +51,13 @@ export function AppRouter() {
             <Route path="/onboarding/interests" element={<OnboardingInterestsPage />} />
             <Route path="/onboarding/success" element={<OnboardingSuccessPage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/studio" element={<StudioPage />} />
+            <Route path="/studio/new" element={<ArticleEditorPage />} />
+            <Route path="/studio/:id" element={<ArticleEditorPage />} />
+            <Route path="/admin" element={<AdminPage />} />
+            {/* Legacy authoring links kept working. */}
+            <Route path="/write" element={<ArticleEditorPage />} />
+            <Route path="/articles/:slug/edit" element={<ArticleEditorPage />} />
             <Route path="/500" element={<ServerErrorPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

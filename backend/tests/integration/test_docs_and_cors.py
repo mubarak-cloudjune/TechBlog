@@ -81,6 +81,10 @@ def test_documented_operations_have_summaries_and_tags(client: TestClient) -> No
         "Topics",
         "Author Following",
         "User Dashboard",
+        "Authoring Studio",
+        "Recommendations",
+        "AI Metadata",
+        "Administration",
         "Newsletter",
         "Contact",
     }
