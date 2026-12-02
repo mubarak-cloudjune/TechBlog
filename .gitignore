@@ -1,12 +1,32 @@
-# Frontend dependencies
+# --- Secrets -----------------------------------------------------------------
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# --- Python ------------------------------------------------------------------
+backend/.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+backend/*.db
+backend/.devmail/
+
+# --- Node / frontend ---------------------------------------------------------
 frontend/node_modules/
 frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
 
-# Python environment and secrets
-backend/TechBlog/
-backend/.env
-backend/__pycache__/
-backend/*.pyc
-
-# Environment files
-.env
+# --- Tooling / OS ------------------------------------------------------------
+.DS_Store
+.idea/
+.vscode/
+*.log

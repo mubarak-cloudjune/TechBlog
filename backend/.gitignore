@@ -1,4 +1,13 @@
-TechBlog/
 .env
 __pycache__/
 *.pyc
+.venv/
+.pytest_cache/
+*.db
+
+# Development email adapter output (contains one-time codes).
+.devmail/
+
+# Local tooling.
+.mypy_cache/
+.ruff_cache/
