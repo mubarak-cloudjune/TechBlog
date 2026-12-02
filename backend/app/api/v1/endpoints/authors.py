@@ -115,6 +115,28 @@ def list_author_articles(
 
 
 @router.post(
+    "/me",
+    response_model=AuthorResponse,
+    summary="Activate or retrieve my author profile",
+    description=(
+        "Idempotently creates an author profile linked to the authenticated user "
+        "(and upgrades `reader` to `author` if needed) so they can write and "
+        "manage articles."
+    ),
+    responses={
+        200: {"description": "The caller's author profile."},
+        401: AUTH_REQUIRED,
+    },
+)
+def ensure_my_author_profile(
+    current_user: CurrentUser,
+    author_service: AuthorServiceDep,
+) -> AuthorResponse:
+    author = author_service.ensure_me(current_user)
+    return author_service.get_detail(author.slug)
+
+
+@router.post(
     "",
     response_model=AuthorResponse,
     status_code=status.HTTP_201_CREATED,

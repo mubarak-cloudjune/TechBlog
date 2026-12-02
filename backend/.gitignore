@@ -11,3 +11,7 @@ __pycache__/
 # Local tooling.
 .mypy_cache/
 .ruff_cache/
+
+# The Windows virtual environment used by this checkout. venv creates its own
+# .gitignore, but an explicit entry makes accidental `git add -A` safe.
+TechBlog/

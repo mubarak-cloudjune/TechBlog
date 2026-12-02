@@ -64,6 +64,7 @@ export interface Article {
   tone: PastelTone;
   tags: string[];
   authorId: string;
+  status?: 'draft' | 'in_review' | 'published' | 'archived';
   publishedAt: string;
   readingTimeMinutes: number;
   viewsCount: number;
@@ -133,4 +134,94 @@ export interface PaginatedResult<T> {
   page: number;
   pageSize: number;
   totalPages: number;
+}
+
+/** `GET /studio/me` — what the authoring studio may show the caller. */
+export interface StudioProfile {
+  userId: string;
+  role: string;
+  canWrite: boolean;
+  hasAuthorProfile: boolean;
+  authorId?: string | null;
+  authorSlug?: string | null;
+  authorName?: string | null;
+}
+
+/** One scored item from `GET /users/me/recommendations`. */
+export interface RecommendedArticle {
+  article: Article;
+  score: number;
+  reasons: string[];
+  reasonCodes: string[];
+}
+
+export interface RecommendationSignals {
+  followedTopics: number;
+  followedAuthors: number;
+  likedArticles: number;
+  bookmarkedArticles: number;
+  readArticles: number;
+  personalized: boolean;
+}
+
+export interface RecommendationFeed extends PaginatedResult<RecommendedArticle> {
+  personalized: boolean;
+  signals: RecommendationSignals;
+}
+
+/** `POST /ai/metadata` — suggestions only; nothing is saved automatically. */
+export interface AiMetadataSuggestion {
+  title: string;
+  subtitle: string;
+  excerpt: string;
+  seoDescription: string;
+  tags: string[];
+  category: string | null;
+  readingLevel: 'beginner' | 'intermediate' | 'advanced';
+  readingTimeMinutes: number | null;
+  model: string;
+  provider: string;
+}
+
+/** Safe account row from `GET /admin/users` (never includes a hash or token). */
+export interface AdminUserSummary {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  emailVerified: boolean;
+  isActive: boolean;
+  joinedAt: string;
+}
+
+export type AdminUserPage = PaginatedResult<AdminUserSummary>;
+
+/** `GET /admin/overview` — read-only publication health for editors/admins. */
+export interface AdminOverview {
+  usersTotal: number;
+  usersByRole: Record<string, number>;
+  authorsTotal: number;
+  articlesTotal: number;
+  articlesByStatus: Record<string, number>;
+  categoriesTotal: number;
+  tagsTotal: number;
+  reviewQueue: Article[];
+  recentUsers: AdminUserSummary[];
+}
+
+/** Taxonomy rows as returned by the management endpoints (slugs are dynamic). */
+export interface AdminCategory {
+  id: string;
+  slug: string;
+  name: string;
+  description?: string;
+  articleCount: number;
+  tone?: PastelTone;
+}
+
+export interface AdminTag {
+  id: string;
+  slug: string;
+  name: string;
+  articleCount: number;
 }

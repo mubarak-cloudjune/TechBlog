@@ -199,13 +199,21 @@ def test_tokens_are_revalidated_against_the_database(
 def test_editor_only_endpoints_reject_authors(client: TestClient, catalog: None) -> None:
     writer = make_user(role="author", name="Ada Lovelace")
     make_author(writer, name="Ada Lovelace")
+    other_writer = make_user(role="author", name="Grace Hopper")
+    make_author(other_writer, name="Grace Hopper")
     article = create_article(client, writer)
 
+    # An author cannot publish someone else's article, and cannot archive.
     assert (
-        client.post(f"/api/v1/articles/{article['id']}/publish", headers=auth(writer)).status_code
+        client.post(f"/api/v1/articles/{article['id']}/publish", headers=auth(other_writer)).status_code
         == 403
     )
     assert (
         client.post(f"/api/v1/articles/{article['id']}/archive", headers=auth(writer)).status_code
         == 403
+    )
+    # An author can publish their own article.
+    assert (
+        client.post(f"/api/v1/articles/{article['id']}/publish", headers=auth(writer)).status_code
+        == 200
     )

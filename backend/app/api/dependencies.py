@@ -22,6 +22,9 @@ from app.core.exceptions import AuthenticationError
 from app.core.security import ACCESS_TOKEN_TYPE, decode_token
 from app.database.dependencies import SessionDep
 from app.models.user import User
+from app.services.ai_metadata_service import AiMetadataService
+from app.services.ai_service import AIService
+from app.services.admin_service import AdminService
 from app.services.article_service import ArticleService
 from app.services.auth_service import AuthService
 from app.services.author_service import AuthorService
@@ -31,6 +34,7 @@ from app.services.follow_service import FollowService
 from app.services.health_service import HealthService
 from app.services.post_service import PostService
 from app.services.reader_service import ReaderService
+from app.services.recommendation_service import RecommendationService
 from app.services.tag_service import TagService
 from app.services.topic_service import TopicService
 from app.services.user_service import UserService
@@ -170,6 +174,22 @@ def get_reader_service(db: SessionDep) -> ReaderService:
     return ReaderService(db)
 
 
+def get_recommendation_service(db: SessionDep) -> RecommendationService:
+    return RecommendationService(db)
+
+
+def get_admin_service(db: SessionDep) -> AdminService:
+    return AdminService(db)
+
+
+def get_ai_metadata_service(db: SessionDep) -> AiMetadataService:
+    return AiMetadataService(db)
+
+
+def get_ai_service() -> AIService:
+    return AIService()
+
+
 def get_topic_service(db: SessionDep) -> TopicService:
     return TopicService(db)
 
@@ -192,6 +212,12 @@ AuthorServiceDep = Annotated[AuthorService, Depends(get_author_service)]
 CategoryServiceDep = Annotated[CategoryService, Depends(get_category_service)]
 TagServiceDep = Annotated[TagService, Depends(get_tag_service)]
 ReaderServiceDep = Annotated[ReaderService, Depends(get_reader_service)]
+RecommendationServiceDep = Annotated[
+    RecommendationService, Depends(get_recommendation_service)
+]
+AdminServiceDep = Annotated[AdminService, Depends(get_admin_service)]
+AiMetadataServiceDep = Annotated[AiMetadataService, Depends(get_ai_metadata_service)]
+AiServiceDep = Annotated[AIService, Depends(get_ai_service)]
 TopicServiceDep = Annotated[TopicService, Depends(get_topic_service)]
 FollowServiceDep = Annotated[FollowService, Depends(get_follow_service)]
 CommunicationServiceDep = Annotated[

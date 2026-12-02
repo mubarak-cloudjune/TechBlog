@@ -16,15 +16,12 @@ export default function HomePage() {
   useDocumentTitle('Home', 'Deep-dive engineering essays, AI systems architecture, and reproducible benchmarks.');
 
   const followedTopics = useAppStore((s) => s.followedTopics);
-  const readingHistory = useAppStore((s) => s.readingHistory);
 
   const { data: latestData, isLoading, isError, refetch } = useArticlesQuery({ page: 1, pageSize: 6, sort: 'latest' });
   const { data: trending = [] } = useTrendingArticlesQuery();
   const { data: authors = [] } = useAuthorsQuery();
-  const { data: recommended = [] } = useRecommendedArticlesQuery(
-    followedTopics,
-    readingHistory.map((h) => h.articleId)
-  );
+  const { data: recommendationFeed } = useRecommendedArticlesQuery();
+  const recommended = recommendationFeed?.items ?? [];
 
   const authorMap = Object.fromEntries(authors.map((a) => [a.id, a]));
   const heroArticle = latestData?.items[0];
@@ -200,12 +197,12 @@ export default function HomePage() {
         </div>
 
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {recommended.slice(0, 3).map((article) => (
+          {recommended.slice(0, 3).map(({ article, reasons }) => (
             <ArticleCard
               key={article.id}
               article={article}
               author={authorMap[article.authorId]}
-              reasonTag={`Matches: ${article.categoryLabel}`}
+              reasonTag={reasons[0] ?? `Matches: ${article.categoryLabel}`}
             />
           ))}
         </div>

@@ -124,6 +124,29 @@ def list_trending_articles(
 
 
 @router.get(
+    "/mine",
+    response_model=ArticleListResponse,
+    summary="List my articles",
+    description=(
+        "Returns all articles authored by the signed-in user across all statuses "
+        "(`draft`, `in_review`, `published`, `archived`)."
+    ),
+    responses={200: {"description": "A page of the caller's articles."}, 401: AUTH_REQUIRED},
+)
+def list_my_articles(
+    current_user: CurrentUser,
+    article_service: ArticleServiceDep,
+    page: _PAGE = 1,
+    page_size: _PAGE_SIZE = 20,
+    status_filter: Annotated[str | None, Query(alias="status", max_length=20)] = None,
+) -> ArticleListResponse:
+    items, total = article_service.list_mine(
+        current_user, page=page, page_size=page_size, status=status_filter
+    )
+    return article_page(items, total, page, page_size)
+
+
+@router.get(
     "/{slug}",
     response_model=ArticleResponse,
     summary="Get an article by slug",

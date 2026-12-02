@@ -47,6 +47,16 @@ services:
       EXPOSE_DEV_CODES: ${EXPOSE_DEV_CODES:-true}
       COOKIE_SECURE: "false"
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Gemini is optional. Leave GEMINI_API_KEY empty to keep the AI endpoint
+      # disabled with 503 AI_NOT_CONFIGURED; the key stays inside the container.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GEMINI_API_BASE_URL: ${GEMINI_API_BASE_URL:-https://generativelanguage.googleapis.com/v1beta}
+      GEMINI_TIMEOUT_SECONDS: ${GEMINI_TIMEOUT_SECONDS:-20}
+      GEMINI_MAX_INPUT_CHARS: ${GEMINI_MAX_INPUT_CHARS:-20000}
+      GEMINI_MAX_OUTPUT_TOKENS: ${GEMINI_MAX_OUTPUT_TOKENS:-1024}
+      RATE_LIMIT_AI_METADATA: ${RATE_LIMIT_AI_METADATA:-10}
+      RATE_LIMIT_AI_METADATA_WINDOW_SECONDS: ${RATE_LIMIT_AI_METADATA_WINDOW_SECONDS:-300}
     ports:
       - "8000:8000"
     depends_on:

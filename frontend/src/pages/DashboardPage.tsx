@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Bookmark, CheckCircle2, Clock, History, LogOut, Mail, Settings, Sparkles, Trash2 } from 'lucide-react';
+import { Bookmark, CheckCircle2, Clock, FileText, History, LogOut, Mail, PenSquare, Send, Settings, Sparkles, Trash2 } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ONBOARDING_TOPICS } from '@/constants/categories';
 import { useArticlesQuery, useAuthorsQuery } from '@/hooks/useArticles';
 import {
@@ -13,6 +14,7 @@ import {
 } from '@/hooks/useReader';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { AUTH_MODE } from '@/services/apiClient';
+import { articleService } from '@/services/articleService';
 import { authService } from '@/services/authService';
 import { profileSettingsSchema, type ProfileSettingsFormValues } from '@/schemas/validation';
 import { useAppStore } from '@/store/useAppStore';
@@ -24,12 +26,15 @@ import { EmptyState } from '@/components/ui/StateViews';
 import { NewsletterBanner } from '@/components/newsletter/NewsletterBanner';
 import { cn, formatDate } from '@/utils/formatters';
 
-type DashboardTab = 'bookmarks' | 'history' | 'topics' | 'settings';
+type DashboardTab = 'bookmarks' | 'history' | 'articles' | 'topics' | 'settings';
 
 export default function DashboardPage() {
-  useDocumentTitle('Reader Dashboard', 'Manage your saved bookmarks, reading history, followed topics, and account settings.');
+  useDocumentTitle('Reader Dashboard', 'Manage your saved bookmarks, reading history, authored articles, followed topics, and account settings.');
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<DashboardTab>('bookmarks');
+  const [articleActionError, setArticleActionError] = useState<string | null>(null);
+  const [busyArticleId, setBusyArticleId] = useState<string | null>(null);
   const [profileSaved, setProfileSaved] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -49,6 +54,12 @@ export default function DashboardPage() {
   const { data: dashboard } = useDashboardQuery(authenticated);
   const { data: bookmarkPage } = useBookmarksQuery(authenticated);
   const { data: historyPage } = useReadingHistoryQuery(authenticated);
+  const { data: myArticlesPage } = useQuery({
+    queryKey: ['my-articles'],
+    queryFn: () => articleService.getMyArticles({ pageSize: 50 }),
+    enabled: authenticated,
+  });
+  const myArticles = myArticlesPage?.items ?? [];
 
   const { data: allArticlesData } = useArticlesQuery({ pageSize: 50 });
   const { data: authors = [] } = useAuthorsQuery();
@@ -76,7 +87,7 @@ export default function DashboardPage() {
   const activeUser = user ?? {
     id: 'guest_reader',
     name: 'Guest Reader',
-    email: newsletterEmail || 'reader@aetherjournal.dev',
+    email: newsletterEmail || 'reader@techblog.dev',
     initials: 'GR',
     role: 'Systems & AI Reader',
     bio: 'Exploring inference systems, distributed consensus, and local-first software.',
@@ -199,6 +210,7 @@ export default function DashboardPage() {
           [
             { id: 'bookmarks', label: `Bookmarks (${bookmarksCount})`, icon: Bookmark },
             { id: 'history', label: `Reading History (${articlesReadCount})`, icon: History },
+            ...(user ? [{ id: 'articles' as const, label: `My Articles (${myArticles.length})`, icon: FileText }] : []),
             { id: 'topics', label: `Followed Topics (${followedTopics.length})`, icon: Sparkles },
             { id: 'settings', label: 'Profile & Settings', icon: Settings },
           ] as const
@@ -223,6 +235,113 @@ export default function DashboardPage() {
       </div>
 
       {/* Tab Content */}
+      {activeTab === 'articles' && user && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-serif text-xl font-semibold text-ink-primary">My Articles</h2>
+            <Link to="/studio/new">
+              <Button size="sm" leftIcon={<PenSquare className="h-3.5 w-3.5" />}>
+                Write Article
+              </Button>
+            </Link>
+          </div>
+
+          {articleActionError && (
+            <div role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
+              {articleActionError}
+            </div>
+          )}
+
+          {myArticles.length === 0 ? (
+            <EmptyState
+              icon="search"
+              title="No authored articles yet"
+              description="Write your first technical essay, save drafts, and publish directly to TechBlog."
+              actionLabel="Write Your First Article"
+              actionTo="/studio/new"
+            />
+          ) : (
+            <div className="space-y-3">
+              {myArticles.map((art) => (
+                <div
+                  key={art.id}
+                  className="flex flex-col justify-between gap-4 rounded-2xl border border-stone-border bg-white p-5 shadow-soft sm:flex-row sm:items-center"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone={art.status === 'published' ? 'sage' : art.status === 'archived' ? 'rose' : 'amber'}>
+                        {art.status ?? 'draft'}
+                      </Badge>
+                      <Badge tone={art.tone}>{art.categoryLabel}</Badge>
+                    </div>
+                    <Link
+                      to={`/article/${art.slug}`}
+                      className="mt-2 block font-serif text-lg font-semibold text-ink-primary hover:text-editorial-blue"
+                    >
+                      {art.title}
+                    </Link>
+                    {art.excerpt && (
+                      <p className="mt-1 line-clamp-1 text-xs text-ink-secondary">{art.excerpt}</p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link to={`/studio/${art.id}`}>
+                      <Button variant="secondary" size="sm" leftIcon={<PenSquare className="h-3.5 w-3.5" />}>
+                        Edit
+                      </Button>
+                    </Link>
+                    {art.status !== 'published' && (
+                      <Button
+                        size="sm"
+                        isLoading={busyArticleId === art.id}
+                        onClick={async () => {
+                          setArticleActionError(null);
+                          setBusyArticleId(art.id);
+                          try {
+                            await articleService.publishArticle(art.id);
+                            await queryClient.invalidateQueries({ queryKey: ['my-articles'] });
+                            await queryClient.invalidateQueries({ queryKey: ['articles'] });
+                          } catch (err) {
+                            setArticleActionError(err instanceof Error ? err.message : 'Failed to publish article.');
+                          } finally {
+                            setBusyArticleId(null);
+                          }
+                        }}
+                        leftIcon={<Send className="h-3.5 w-3.5" />}
+                      >
+                        Publish
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      isLoading={busyArticleId === art.id}
+                      onClick={async () => {
+                        setArticleActionError(null);
+                        setBusyArticleId(art.id);
+                        try {
+                          await articleService.deleteArticle(art.id);
+                          await queryClient.invalidateQueries({ queryKey: ['my-articles'] });
+                          await queryClient.invalidateQueries({ queryKey: ['articles'] });
+                        } catch (err) {
+                          setArticleActionError(err instanceof Error ? err.message : 'Failed to delete article.');
+                        } finally {
+                          setBusyArticleId(null);
+                        }
+                      }}
+                      leftIcon={<Trash2 className="h-3.5 w-3.5 text-[#B91C1C]" />}
+                    >
+                      {art.status === 'published' ? 'Archive' : 'Delete'}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {activeTab === 'bookmarks' && (
         <section>
           {bookmarkedArticles.length === 0 ? (

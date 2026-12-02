@@ -7,9 +7,9 @@ export function AuthLayout() {
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-6 sm:px-6">
         <Link to="/" className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#BFDBFE] bg-editorial-blueTint font-serif text-lg font-bold text-editorial-blue">
-            A
+            T
           </span>
-          <span className="font-serif text-xl font-bold text-ink-primary">Tech Blog</span>
+          <span className="font-serif text-xl font-bold text-ink-primary">TechBlog</span>
         </Link>
         <Link
           to="/"

@@ -106,6 +106,14 @@ class ServiceUnavailableError(AppError):
     default_message = "A required dependency is currently unavailable."
 
 
+class UpstreamAIError(AppError):
+    """The configured AI provider answered with an error or unusable output."""
+
+    status_code = status.HTTP_502_BAD_GATEWAY
+    code = "AI_PROVIDER_ERROR"
+    default_message = "The AI provider could not produce usable metadata."
+
+
 _STATUS_CODE_MAP: dict[int, str] = {
     status.HTTP_400_BAD_REQUEST: "BAD_REQUEST",
     status.HTTP_401_UNAUTHORIZED: "UNAUTHORIZED",
@@ -116,6 +124,7 @@ _STATUS_CODE_MAP: dict[int, str] = {
     status.HTTP_422_UNPROCESSABLE_CONTENT: "VALIDATION_ERROR",
     status.HTTP_429_TOO_MANY_REQUESTS: "RATE_LIMITED",
     status.HTTP_500_INTERNAL_SERVER_ERROR: "INTERNAL_ERROR",
+    status.HTTP_502_BAD_GATEWAY: "AI_PROVIDER_ERROR",
     status.HTTP_503_SERVICE_UNAVAILABLE: "SERVICE_UNAVAILABLE",
 }
 

@@ -125,6 +125,37 @@ OPENAPI_TAGS: list[dict[str, object]] = [
         ),
     },
     {
+        "name": "Authoring Studio",
+        "description": (
+            "The writer's own workspace: articles in every status, owned by the "
+            "caller (editors see the review queue). Writes reuse the article and "
+            "publishing endpoints so authorization is never duplicated."
+        ),
+    },
+    {
+        "name": "Recommendations",
+        "description": (
+            "Deterministic, explainable article recommendations built from followed "
+            "topics, followed authors, likes, bookmarks and reading history, with a "
+            "popularity/freshness fallback for guests."
+        ),
+    },
+    {
+        "name": "AI Metadata",
+        "description": (
+            "Gemini-assisted title, excerpt, SEO, tag and category suggestions. "
+            "Server-side key only, validated output, never persisted or published."
+        ),
+    },
+    {
+        "name": "Administration",
+        "description": (
+            "Read-only editorial oversight: publication health, the account "
+            "directory and the in-review queue. Editor/admin only; role changes "
+            "remain an explicit operator CLI action."
+        ),
+    },
+    {
         "name": "Newsletter",
         "description": (
             "Public newsletter subscription and unsubscribe. Idempotent, with "

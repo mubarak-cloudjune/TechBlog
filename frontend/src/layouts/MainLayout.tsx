@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { BookMarked, Compass, Flame, Home, Layers, Menu, Search, Sparkles, User, X } from 'lucide-react';
+import { BookMarked, Compass, Flame, Home, Layers, Menu, Search, ShieldCheck, Sparkles, User, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/utils/formatters';
@@ -23,6 +23,13 @@ export function MainLayout() {
   const interactionError = useAppStore((s) => s.interactionError);
   const setInteractionError = useAppStore((s) => s.setInteractionError);
 
+  // Editors and administrators get one extra destination; the backend still
+  // enforces the role on every request.
+  const navItems =
+    user && (user.role === 'editor' || user.role === 'admin')
+      ? [...NAV_ITEMS, { to: '/admin', label: 'Admin', icon: ShieldCheck }]
+      : NAV_ITEMS;
+
   const handleQuickSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = quickQuery.trim();
@@ -36,18 +43,18 @@ export function MainLayout() {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2.5 focus-visible:outline-none">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#BFDBFE] bg-editorial-blueTint font-serif text-lg font-bold text-editorial-blue">
-              A
+              T
             </span>
             <div className="flex items-baseline gap-1.5">
-              <span className="font-serif text-xl font-bold tracking-tight text-ink-primary">Tech Blog</span>
+              <span className="font-serif text-xl font-bold tracking-tight text-ink-primary">TechBlog</span>
               <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-editorial-blue">
-                Journal
+                AI
               </span>
             </div>
           </Link>
 
           <nav aria-label="Primary Navigation" className="hidden items-center gap-1 lg:flex">
-            {NAV_ITEMS.map(({ to, label }) => (
+            {navItems.map(({ to, label }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -80,18 +87,25 @@ export function MainLayout() {
             </form>
 
             {user ? (
-              <Link
-                to="/dashboard"
-                className="inline-flex items-center gap-2 rounded-full border border-[#BFDBFE] bg-editorial-blueTint px-3 py-1.5 text-xs font-semibold text-editorial-blueDark transition-colors hover:bg-[#DBEAFE]"
-              >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-editorial-blue text-[10px] font-bold text-white">
-                  {user.initials}
-                </span>
-                <span>{user.name.split(' ')[0]}</span>
-                <span className="rounded-full bg-white px-1.5 py-0.5 text-[10px] text-editorial-blue">
-                  {bookmarkedCount}
-                </span>
-              </Link>
+              <div className="flex items-center gap-2.5">
+                <Link to="/studio">
+                  <Button size="sm" variant="primary">
+                    Studio
+                  </Button>
+                </Link>
+                <Link
+                  to="/dashboard"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#BFDBFE] bg-editorial-blueTint px-3 py-1.5 text-xs font-semibold text-editorial-blueDark transition-colors hover:bg-[#DBEAFE]"
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-editorial-blue text-[10px] font-bold text-white">
+                    {user.initials}
+                  </span>
+                  <span>{user.name.split(' ')[0]}</span>
+                  <span className="rounded-full bg-white px-1.5 py-0.5 text-[10px] text-editorial-blue">
+                    {bookmarkedCount}
+                  </span>
+                </Link>
+              </div>
             ) : (
               <div className="flex items-center gap-2">
                 <Link
@@ -100,7 +114,7 @@ export function MainLayout() {
                 >
                   Sign In
                 </Link>
-                <Link to="/onboarding/interests">
+                <Link to="/auth/signup">
                   <Button size="sm">Get Started</Button>
                 </Link>
               </div>
@@ -133,7 +147,7 @@ export function MainLayout() {
               </div>
             </form>
             <nav className="grid gap-1">
-              {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+              {navItems.map(({ to, label, icon: Icon }) => (
                 <NavLink
                   key={to}
                   to={to}

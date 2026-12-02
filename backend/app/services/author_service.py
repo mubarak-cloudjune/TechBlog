@@ -19,7 +19,14 @@ import uuid
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError
-from app.core.permissions import WRITING_ROLES, ensure_can_manage_author, is_editorial, require_roles
+from app.core.permissions import (
+    ROLE_AUTHOR,
+    ROLE_READER,
+    WRITING_ROLES,
+    ensure_can_manage_author,
+    is_editorial,
+    require_roles,
+)
 from app.core.taxonomy import slugify
 from app.models.author import Author
 from app.models.user import User
@@ -73,6 +80,32 @@ class AuthorService:
         author = self.authors.get_by_id(author_id)
         if author is None:
             raise NotFoundError("Author not found")
+        return author
+
+    def ensure_me(self, current_user: User) -> Author:
+        """Ensure the authenticated user has an author profile and author role."""
+        if current_user.role == ROLE_READER:
+            current_user.role = ROLE_AUTHOR
+            self.db.add(current_user)
+
+        existing = self.authors.get_by_user_id(current_user.id)
+        if existing is not None:
+            self.db.commit()
+            return existing
+
+        slug = self._assign_slug(None, current_user.name or "author")
+        author = self.authors.create(
+            user_id=current_user.id,
+            slug=slug,
+            name=current_user.name,
+            initials=derive_initials(current_user.name),
+            role="Contributor",
+            affiliation=None,
+            bio=current_user.bio or "",
+            avatar_url=None,
+            social_links={},
+        )
+        self.db.commit()
         return author
 
     # ----------------------------------------------------------------- create

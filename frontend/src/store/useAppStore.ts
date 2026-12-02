@@ -66,33 +66,14 @@ export const useAppStore = create<AppState>()(
     (set) => ({
       user: null,
       authStatus: 'loading',
-      pendingEmail: 'reader@aetherjournal.dev',
+      pendingEmail: '',
       pendingResetToken: null,
       pendingCode: null,
-      bookmarkedIds: ['art-01', 'art-02'],
-      likedIds: ['art-01', 'art-03'],
-      followedTopics: [
-        'artificial-intelligence',
-        'generative-ai',
-        'python',
-        'system-design',
-        'cloud-computing',
-      ],
-      followedAuthorIds: ['elena-lin'],
-      readingHistory: [
-        {
-          articleId: 'art-01',
-          lastReadAt: '2026-12-01T14:30:00.000Z',
-          progressPercent: 78,
-          completed: false,
-        },
-        {
-          articleId: 'art-03',
-          lastReadAt: '2026-11-29T19:15:00.000Z',
-          progressPercent: 100,
-          completed: true,
-        },
-      ],
+      bookmarkedIds: [],
+      likedIds: [],
+      followedTopics: [],
+      followedAuthorIds: [],
+      readingHistory: [],
       onboardingCompleted: false,
       newsletterEmail: null,
       interactionError: null,
@@ -215,7 +196,7 @@ export const useAppStore = create<AppState>()(
       setNewsletterEmail: (newsletterEmail) => set({ newsletterEmail }),
     }),
     {
-      name: 'aether-journal-store-v1',
+      name: 'techblog-store-v1',
       // Authentication is derived from the server session on every load, so the
       // profile (and any one-time credentials) must not be hydrated from disk.
       partialize: (state) => ({

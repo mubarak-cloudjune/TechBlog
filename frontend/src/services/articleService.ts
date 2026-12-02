@@ -1,6 +1,41 @@
 import { apiClient, DATA_MODE } from './apiClient';
 import { MOCK_ARTICLES, MOCK_AUTHORS } from './mock/mockData';
-import type { Article, Author, CategorySlug, PaginatedResult } from '@/types';
+import type {
+  AiMetadataSuggestion,
+  Article,
+  ArticleSection,
+  Author,
+  Category,
+  CategorySlug,
+  PaginatedResult,
+  RecommendationFeed,
+  StudioProfile,
+} from '@/types';
+
+export interface ArticleCreateInput {
+  title: string;
+  subtitle?: string;
+  excerpt?: string;
+  category: CategorySlug | string;
+  tags?: string[];
+  sections: ArticleSection[];
+  status?: 'draft' | 'in_review';
+}
+
+export interface ArticleUpdateInput {
+  title?: string;
+  subtitle?: string;
+  excerpt?: string;
+  category?: CategorySlug | string;
+  tags?: string[];
+  sections?: ArticleSection[];
+}
+
+export interface TagItem {
+  id: string;
+  slug: string;
+  name: string;
+}
 
 export interface ArticleQueryParams {
   page?: number;
@@ -112,47 +147,48 @@ export const articleService = {
       .slice(0, 6);
   },
 
-  async getRecommendedArticles(
-    followedTopics: string[],
-    readArticleIds: string[]
-  ): Promise<Article[]> {
-    // No ranking endpoint exists (that is a later phase), so scoring stays in
-    // the client. In API mode the pool is real published articles, never mock
-    // records: a recommendation must always be openable.
-    let pool = MOCK_ARTICLES;
+  /**
+   * Server-side, explainable recommendations.
+   *
+   * Production uses the deterministic backend scorer (followed topics/authors,
+   * likes, bookmarks and reading history). The mock catalogue keeps the original
+   * client-side ranking so design work still functions without a backend.
+   */
+  async getRecommendationFeed(page = 1, pageSize = 12): Promise<RecommendationFeed> {
     if (DATA_MODE === 'api') {
-      const { data } = await apiClient.get<PaginatedResult<Article>>('/articles', {
-        params: { page: 1, pageSize: 50, sort: 'most_viewed' },
+      const { data } = await apiClient.get<RecommendationFeed>('/users/me/recommendations', {
+        params: { page, pageSize },
       });
-      pool = data.items;
-    } else {
-      await simulateLatency(240);
+      return data;
     }
 
-    const readSet = new Set(readArticleIds);
-    const readCategories = new Set(
-      pool.filter((a) => readSet.has(a.id)).map((a) => a.category)
-    );
+    await simulateLatency(240);
+    const items = [...MOCK_ARTICLES]
+      .sort((a, b) => b.likesCount - a.likesCount)
+      .slice(0, pageSize)
+      .map((article, index) => ({
+        article,
+        score: Math.max(0, 20 - index),
+        reasons: ['Selected from the latest published work'],
+        reasonCodes: ['fallback'],
+      }));
 
-    const scored = pool.map((article) => {
-      let score = 0;
-      const matchesTopic = followedTopics.some(
-        (t) =>
-          article.category.includes(t) ||
-          t.includes(article.category) ||
-          article.tags.some((tag) => tag.toLowerCase().includes(t.replace('-', ' ')))
-      );
-      if (matchesTopic) score += 10;
-      if (readCategories.has(article.category)) score += 4;
-      if (!readSet.has(article.id)) score += 3;
-      score += article.likesCount / 1000;
-      return { article, score };
-    });
-
-    return scored
-      .sort((a, b) => b.score - a.score)
-      .map((entry) => entry.article)
-      .slice(0, 6);
+    return {
+      items,
+      total: MOCK_ARTICLES.length,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(MOCK_ARTICLES.length / pageSize)),
+      personalized: false,
+      signals: {
+        followedTopics: 0,
+        followedAuthors: 0,
+        likedArticles: 0,
+        bookmarkedArticles: 0,
+        readArticles: 0,
+        personalized: false,
+      },
+    };
   },
 
   async getAuthors(): Promise<Author[]> {
@@ -174,5 +210,95 @@ export const articleService = {
     }
     await simulateLatency(140);
     return MOCK_AUTHORS.find((a) => a.slug === slug) ?? null;
+  },
+
+  async ensureMyAuthorProfile(): Promise<Author> {
+    const { data } = await apiClient.post<Author>('/authors/me');
+    return data;
+  },
+
+  async getCategories(): Promise<Category[]> {
+    const { data } = await apiClient.get<{ items: Category[] }>('/categories');
+    return data.items;
+  },
+
+  async getTags(): Promise<TagItem[]> {
+    const { data } = await apiClient.get<{ items: TagItem[] }>('/tags');
+    return data.items;
+  },
+
+  async getMyArticles(params: { page?: number; pageSize?: number; status?: string } = {}): Promise<PaginatedResult<Article>> {
+    const { data } = await apiClient.get<PaginatedResult<Article>>('/articles/mine', {
+      params: {
+        page: params.page ?? 1,
+        pageSize: params.pageSize ?? 20,
+        ...(params.status ? { status: params.status } : {}),
+      },
+    });
+    return data;
+  },
+
+  async createArticle(payload: ArticleCreateInput): Promise<Article> {
+    await this.ensureMyAuthorProfile();
+    const { data } = await apiClient.post<Article>('/articles', payload);
+    return data;
+  },
+
+  async updateArticle(articleId: string, payload: ArticleUpdateInput): Promise<Article> {
+    const { data } = await apiClient.patch<Article>(`/articles/${articleId}`, payload);
+    return data;
+  },
+
+  async submitForReview(articleId: string): Promise<Article> {
+    const { data } = await apiClient.post<Article>(`/articles/${articleId}/submit-review`);
+    return data;
+  },
+
+  async publishArticle(articleId: string): Promise<Article> {
+    const { data } = await apiClient.post<Article>(`/articles/${articleId}/publish`);
+    return data;
+  },
+
+  async archiveArticle(articleId: string): Promise<Article> {
+    const { data } = await apiClient.post<Article>(`/articles/${articleId}/archive`);
+    return data;
+  },
+
+  async deleteArticle(articleId: string): Promise<{ id: string; archived: boolean; status: string | null; message: string }> {
+    const { data } = await apiClient.delete<{ id: string; archived: boolean; status: string | null; message: string }>(
+      `/articles/${articleId}`
+    );
+    return data;
+  },
+
+  async getStudioProfile(): Promise<StudioProfile> {
+    const { data } = await apiClient.get<StudioProfile>('/studio/me');
+    return data;
+  },
+
+  async getStudioArticles(params: { page?: number; pageSize?: number; status?: string } = {}): Promise<PaginatedResult<Article>> {
+    const { data } = await apiClient.get<PaginatedResult<Article>>('/studio/articles', {
+      params: {
+        page: params.page ?? 1,
+        pageSize: params.pageSize ?? 20,
+        ...(params.status ? { status: params.status } : {}),
+      },
+    });
+    return data;
+  },
+
+  async getStudioArticle(articleId: string): Promise<Article> {
+    const { data } = await apiClient.get<Article>(`/studio/articles/${articleId}`);
+    return data;
+  },
+
+  async suggestMetadata(input: {
+    title?: string;
+    content: string;
+    category?: string;
+    tags?: string[];
+  }): Promise<AiMetadataSuggestion> {
+    const { data } = await apiClient.post<AiMetadataSuggestion>('/ai/metadata', input);
+    return data;
   },
 };

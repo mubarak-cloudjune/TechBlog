@@ -242,16 +242,22 @@ def test_submit_review_requires_a_draft(
     assert response.json()["error"]["code"] == "INVALID_STATUS_TRANSITION"
 
 
-def test_author_cannot_publish_their_own_article(
+def test_author_can_publish_own_article_but_not_others(
     client: TestClient, catalog: None, author_user
 ) -> None:
     article = create_article(client, author_user)
+    other = make_user(role="author", name="Other Writer")
+    make_author(other, name="Other Writer")
 
-    response = client.post(
+    forbidden = client.post(
+        f"/api/v1/articles/{article['id']}/publish", headers=auth(other)
+    )
+    assert forbidden.status_code == 403
+
+    allowed = client.post(
         f"/api/v1/articles/{article['id']}/publish", headers=auth(author_user)
     )
-
-    assert response.status_code == 403
+    assert allowed.status_code == 200
 
 
 def test_publishing_twice_conflicts(
