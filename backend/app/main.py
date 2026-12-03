@@ -143,8 +143,8 @@ OPENAPI_TAGS: list[dict[str, object]] = [
     {
         "name": "AI Metadata",
         "description": (
-            "Gemini-assisted title, excerpt, SEO, tag and category suggestions. "
-            "Server-side key only, validated output, never persisted or published."
+            "Groq-assisted article metadata and grounded reader assistance, paired "
+            "with local BGE-M3 embeddings. Provider keys stay server-side."
         ),
     },
     {

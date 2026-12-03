@@ -24,6 +24,7 @@ from app.database.dependencies import SessionDep
 from app.models.user import User
 from app.services.ai_metadata_service import AiMetadataService
 from app.services.ai_service import AIService
+from app.services.article_ai_service import ArticleAiService
 from app.services.admin_service import AdminService
 from app.services.article_service import ArticleService
 from app.services.auth_service import AuthService
@@ -190,6 +191,10 @@ def get_ai_service() -> AIService:
     return AIService()
 
 
+def get_article_ai_service(db: SessionDep) -> ArticleAiService:
+    return ArticleAiService(db)
+
+
 def get_topic_service(db: SessionDep) -> TopicService:
     return TopicService(db)
 
@@ -218,6 +223,7 @@ RecommendationServiceDep = Annotated[
 AdminServiceDep = Annotated[AdminService, Depends(get_admin_service)]
 AiMetadataServiceDep = Annotated[AiMetadataService, Depends(get_ai_metadata_service)]
 AiServiceDep = Annotated[AIService, Depends(get_ai_service)]
+ArticleAiServiceDep = Annotated[ArticleAiService, Depends(get_article_ai_service)]
 TopicServiceDep = Annotated[TopicService, Depends(get_topic_service)]
 FollowServiceDep = Annotated[FollowService, Depends(get_follow_service)]
 CommunicationServiceDep = Annotated[

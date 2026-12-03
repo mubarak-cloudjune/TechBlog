@@ -14,7 +14,7 @@ name: tech-blog
 
 services:
   db:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-tech_blog}
@@ -43,20 +43,38 @@ services:
       EMAIL_BACKEND: ${EMAIL_BACKEND:-file}
       DEV_MAIL_DIR: /tmp/devmail
       EMAIL_FROM: ${EMAIL_FROM:-Tech Blog <no-reply@techblog.local>}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Tech Blog}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
       CONTACT_INBOX: ${CONTACT_INBOX:-editors@techblog.local}
       EXPOSE_DEV_CODES: ${EXPOSE_DEV_CODES:-true}
+      EMAIL_VERIFICATION_TTL_MINUTES: ${EMAIL_VERIFICATION_TTL_MINUTES:-5}
+      PASSWORD_RESET_OTP_TTL_MINUTES: ${PASSWORD_RESET_OTP_TTL_MINUTES:-10}
+      RESEND_VERIFICATION_COOLDOWN_SECONDS: ${RESEND_VERIFICATION_COOLDOWN_SECONDS:-60}
       COOKIE_SECURE: "false"
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      # Gemini is optional. Leave GEMINI_API_KEY empty to keep the AI endpoint
-      # disabled with 503 AI_NOT_CONFIGURED; the key stays inside the container.
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
-      GEMINI_API_BASE_URL: ${GEMINI_API_BASE_URL:-https://generativelanguage.googleapis.com/v1beta}
-      GEMINI_TIMEOUT_SECONDS: ${GEMINI_TIMEOUT_SECONDS:-20}
-      GEMINI_MAX_INPUT_CHARS: ${GEMINI_MAX_INPUT_CHARS:-20000}
-      GEMINI_MAX_OUTPUT_TOKENS: ${GEMINI_MAX_OUTPUT_TOKENS:-1024}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_API_BASE_URL: ${GROQ_API_BASE_URL:-https://api.groq.com/openai/v1}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+      GROQ_MAX_TOKENS: ${GROQ_MAX_TOKENS:-1024}
+      GROQ_TEMPERATURE: ${GROQ_TEMPERATURE:-0.3}
+      GROQ_TIMEOUT_SECONDS: ${GROQ_TIMEOUT_SECONDS:-30}
+      GROQ_MAX_INPUT_CHARS: ${GROQ_MAX_INPUT_CHARS:-20000}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-local}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-m3}
+      EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:-1024}
+      EMBEDDING_DEVICE: ${EMBEDDING_DEVICE:-auto}
+      EMBEDDING_BATCH_SIZE: ${EMBEDDING_BATCH_SIZE:-8}
+      EMBEDDING_ENABLED: ${EMBEDDING_ENABLED:-true}
+      HF_HOME: /home/appuser/.cache/huggingface
       RATE_LIMIT_AI_METADATA: ${RATE_LIMIT_AI_METADATA:-10}
       RATE_LIMIT_AI_METADATA_WINDOW_SECONDS: ${RATE_LIMIT_AI_METADATA_WINDOW_SECONDS:-300}
+    volumes:
+      - huggingface_cache:/home/appuser/.cache/huggingface
     ports:
       - "8000:8000"
     depends_on:
@@ -76,3 +94,4 @@ services:
 
 volumes:
   postgres_data:
+  huggingface_cache:

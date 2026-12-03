@@ -183,6 +183,25 @@ export interface AiMetadataSuggestion {
   provider: string;
 }
 
+export interface ArticleAiMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface ArticleAiResponse {
+  answer: string;
+  sources: string[];
+  model: string;
+  provider: string;
+}
+
+export interface RelatedArticle {
+  article: Article;
+  score: number;
+  reasons: string[];
+  reasonCodes: string[];
+}
+
 /** Safe account row from `GET /admin/users` (never includes a hash or token). */
 export interface AdminUserSummary {
   id: string;

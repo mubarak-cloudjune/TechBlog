@@ -15,12 +15,16 @@ from __future__ import annotations
 
 import json
 import logging
+import smtplib
+import ssl
 from datetime import datetime, timezone
+from email.message import EmailMessage
+from email.utils import formataddr
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Protocol
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 
 logger = logging.getLogger("techblog.email")
 
@@ -101,11 +105,55 @@ class NullEmailSender:
         return None
 
 
+class SmtpEmailSender:
+    """SMTP adapter for real verification and password-reset delivery."""
+
+    def __init__(self, settings: Settings) -> None:
+        if not settings.smtp_host or not settings.smtp_from_email:
+            raise ValueError("SMTP_HOST and SMTP_FROM_EMAIL are required for SMTP delivery.")
+        if bool(settings.smtp_username) != bool(settings.smtp_password):
+            raise ValueError("SMTP_USERNAME and SMTP_PASSWORD must be configured together.")
+        self.settings = settings
+
+    def send_code(
+        self, *, recipient: str, subject: str, code: str, expires_in_minutes: int
+    ) -> None:
+        self._send(
+            recipient=recipient,
+            subject=subject,
+            body=(
+                f"Your Tech Blog verification code is {code}. "
+                f"It expires in {expires_in_minutes} minutes. "
+                "If you did not request this, you can ignore this message."
+            ),
+        )
+
+    def send_notification(self, *, recipient: str, subject: str, body: str) -> None:
+        self._send(recipient=recipient, subject=subject, body=body)
+
+    def _send(self, *, recipient: str, subject: str, body: str) -> None:
+        settings = self.settings
+        message = EmailMessage()
+        message["From"] = formataddr((settings.smtp_from_name, settings.smtp_from_email))
+        message["To"] = recipient
+        message["Subject"] = subject
+        message.set_content(body)
+
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=20) as client:
+            if settings.smtp_use_tls:
+                client.starttls(context=ssl.create_default_context())
+            if settings.smtp_username and settings.smtp_password:
+                client.login(settings.smtp_username, settings.smtp_password)
+            client.send_message(message)
+
+
 @lru_cache
 def get_email_sender() -> EmailSender:
     settings = get_settings()
 
     if settings.email_backend == "null":
         return NullEmailSender()
+    if settings.email_backend == "smtp":
+        return SmtpEmailSender(settings)
 
     return FileEmailSender(Path(settings.dev_mail_dir) / "outbox.jsonl")

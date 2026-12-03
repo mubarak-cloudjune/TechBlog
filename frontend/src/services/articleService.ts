@@ -2,6 +2,8 @@ import { apiClient, DATA_MODE } from './apiClient';
 import { MOCK_ARTICLES, MOCK_AUTHORS } from './mock/mockData';
 import type {
   AiMetadataSuggestion,
+  ArticleAiMessage,
+  ArticleAiResponse,
   Article,
   ArticleSection,
   Author,
@@ -9,6 +11,7 @@ import type {
   CategorySlug,
   PaginatedResult,
   RecommendationFeed,
+  RelatedArticle,
   StudioProfile,
 } from '@/types';
 
@@ -299,6 +302,45 @@ export const articleService = {
     tags?: string[];
   }): Promise<AiMetadataSuggestion> {
     const { data } = await apiClient.post<AiMetadataSuggestion>('/ai/metadata', input);
+    return data;
+  },
+
+  async chatAboutArticle(
+    slug: string,
+    question: string,
+    history: ArticleAiMessage[]
+  ): Promise<ArticleAiResponse> {
+    const { data } = await apiClient.post<ArticleAiResponse>(`/ai/articles/${slug}/chat`, {
+      question,
+      history,
+    });
+    return data;
+  },
+
+  async summarizeArticle(
+    slug: string,
+    style: 'short' | 'key-takeaways' | 'important-concepts'
+  ): Promise<ArticleAiResponse> {
+    const { data } = await apiClient.post<ArticleAiResponse>(`/ai/articles/${slug}/summarize`, {
+      style,
+    });
+    return data;
+  },
+
+  async explainArticle(
+    slug: string,
+    concept: string,
+    level: 'beginner' | 'technical'
+  ): Promise<ArticleAiResponse> {
+    const { data } = await apiClient.post<ArticleAiResponse>(`/ai/articles/${slug}/explain`, {
+      concept,
+      level,
+    });
+    return data;
+  },
+
+  async getRelatedArticles(slug: string): Promise<RelatedArticle[]> {
+    const { data } = await apiClient.get<RelatedArticle[]>(`/articles/${slug}/related`);
     return data;
   },
 };

@@ -13,7 +13,7 @@ from pydantic import Field, field_validator
 
 from app.schemas.base import CamelModel
 
-#: Hard ceiling mirrored by `Settings.gemini_max_input_chars`.
+#: Hard ceiling mirrored by `Settings.groq_max_input_chars`.
 MAX_AI_CONTENT_CHARS = 20_000
 
 ReadingLevel = Literal["beginner", "intermediate", "advanced"]
@@ -75,8 +75,18 @@ class AiStatusResponse(CamelModel):
     """Safe readiness metadata. Never contains the API key."""
 
     configured: bool
+    provider: str
     model: str
     features: list[str] = Field(default_factory=list)
+    embeddings: dict[str, str | int | bool]
+
+
+class EmbeddingStatusResponse(CamelModel):
+    model: str
+    dimension: int
+    published_articles: int
+    embedded_articles: int
+    articles_missing_embeddings: int
 
 
 class AiMetadataResponse(CamelModel):
@@ -89,4 +99,46 @@ class AiMetadataResponse(CamelModel):
     reading_level: ReadingLevel = "intermediate"
     reading_time_minutes: int | None = Field(default=None, ge=1, le=180)
     model: str
-    provider: str = "gemini"
+    provider: str = "groq"
+
+
+class AiChatMessage(CamelModel):
+    model_config = CamelModel.model_config | {"extra": "forbid"}  # type: ignore[assignment]
+
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=2000)
+
+
+class ArticleChatRequest(CamelModel):
+    model_config = CamelModel.model_config | {"extra": "forbid"}  # type: ignore[assignment]
+
+    question: str = Field(..., min_length=3, max_length=2000)
+    history: list[AiChatMessage] = Field(default_factory=list, max_length=8)
+
+    @field_validator("question")
+    @classmethod
+    def _strip_question(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 3:
+            raise ValueError("question must contain at least 3 non-whitespace characters")
+        return value
+
+
+class ArticleExplainRequest(CamelModel):
+    model_config = CamelModel.model_config | {"extra": "forbid"}  # type: ignore[assignment]
+
+    concept: str = Field(..., min_length=2, max_length=300)
+    level: Literal["beginner", "technical"] = "beginner"
+
+
+class ArticleSummaryRequest(CamelModel):
+    model_config = CamelModel.model_config | {"extra": "forbid"}  # type: ignore[assignment]
+
+    style: Literal["short", "key-takeaways", "important-concepts"] = "short"
+
+
+class ArticleAiResponse(CamelModel):
+    answer: str = Field(..., min_length=1, max_length=10000)
+    sources: list[str] = Field(default_factory=list, max_length=5)
+    model: str
+    provider: str = "groq"
