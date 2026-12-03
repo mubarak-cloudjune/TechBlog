@@ -373,7 +373,7 @@ def test_ai_status_never_returns_the_key(client: TestClient) -> None:
     body = response.json()
     assert "configured" in body
     assert "apiKey" not in body
-    assert "geminiApiKey" not in body
+    assert "groqApiKey" not in body
 
 
 def test_ai_metadata_rejects_an_oversized_draft(

@@ -99,7 +99,13 @@ class Settings(BaseSettings):
     groq_api_key: str | None = Field(default=None, description="Backend-only Groq API key.")
     groq_api_base_url: str = "https://api.groq.com/openai/v1"
     groq_model: str = "openai/gpt-oss-20b"
-    groq_max_tokens: int = 1024
+    # Reasoning models (gpt-oss) spend part of this budget on hidden reasoning
+    # before emitting JSON, so 1024 can truncate the answer and trip Groq's
+    # strict JSON validation. 2048 leaves headroom for the full response.
+    groq_max_tokens: int = 2048
+    # Lower reasoning effort keeps latency and token use predictable; only sent
+    # for models that support it (see `HttpGroqClient`).
+    groq_reasoning_effort: Literal["low", "medium", "high"] | None = "low"
     groq_temperature: float = 0.3
     groq_timeout_seconds: float = 30.0
     groq_max_input_chars: int = 20_000

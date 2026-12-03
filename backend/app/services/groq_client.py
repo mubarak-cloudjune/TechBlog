@@ -45,6 +45,10 @@ class HttpGroqClient:
         }
         if json_mode:
             body["response_format"] = {"type": "json_object"}
+        # `reasoning_effort` is a gpt-oss family option; other Groq models
+        # reject unknown fields, so only send it where it is supported.
+        if settings.groq_reasoning_effort and "gpt-oss" in settings.groq_model.lower():
+            body["reasoning_effort"] = settings.groq_reasoning_effort
 
         url = f"{settings.groq_api_base_url.rstrip('/')}/chat/completions"
         for attempt in range(2):
@@ -79,6 +83,20 @@ class HttpGroqClient:
                     code="AI_QUOTA_EXCEEDED",
                     headers={"Retry-After": response.headers.get("retry-after", "30")},
                 )
+            if (
+                response.status_code == 400
+                and json_mode
+                and _json_validation_failed(response)
+                and attempt == 0
+            ):
+                # Groq validates JSON while the model is still generating. A
+                # reasoning model can exhaust its budget before emitting any
+                # JSON, which surfaces as `json_validate_failed`. Retry once in
+                # free-form mode: the prompt already requests JSON and the
+                # parser tolerates fenced output.
+                body.pop("response_format", None)
+                json_mode = False
+                continue
             if response.status_code >= 500 and attempt == 0:
                 time.sleep(0.2)
                 continue
@@ -103,3 +121,12 @@ class HttpGroqClient:
             return text
 
         raise UpstreamAIError("The AI provider is currently unavailable.", code="AI_UNAVAILABLE")
+
+
+def _json_validation_failed(response: httpx.Response) -> bool:
+    """True when Groq rejected a generation because it was not valid JSON."""
+    try:
+        error = response.json().get("error") or {}
+    except ValueError:
+        return False
+    return error.get("code") == "json_validate_failed"

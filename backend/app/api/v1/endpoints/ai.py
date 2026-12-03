@@ -25,6 +25,7 @@ from app.core.ratelimit import enforce_rate_limit
 from app.database.dependencies import SessionDep
 from app.models.article import Article, ArticleStatus
 from app.models.article_embedding import ArticleEmbedding
+from app.repositories.article_embedding_repository import vector_storage_available
 from app.schemas.ai import (
     AiMetadataRequest,
     AiMetadataResponse,
@@ -113,17 +114,19 @@ def embedding_status(db: SessionDep, current_user: CurrentUser) -> EmbeddingStat
         )
         or 0
     )
-    embedded = int(
-        db.scalar(
-            select(func.count(func.distinct(ArticleEmbedding.article_id)))
-            .join(Article, Article.id == ArticleEmbedding.article_id)
-            .where(
-                Article.status == ArticleStatus.PUBLISHED.value,
-                ArticleEmbedding.model_name == settings.embedding_model,
+    embedded = 0
+    if vector_storage_available(db):
+        embedded = int(
+            db.scalar(
+                select(func.count(func.distinct(ArticleEmbedding.article_id)))
+                .join(Article, Article.id == ArticleEmbedding.article_id)
+                .where(
+                    Article.status == ArticleStatus.PUBLISHED.value,
+                    ArticleEmbedding.model_name == settings.embedding_model,
+                )
             )
+            or 0
         )
-        or 0
-    )
     return EmbeddingStatusResponse(
         model=settings.embedding_model,
         dimension=settings.embedding_dimension,

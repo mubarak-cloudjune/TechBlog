@@ -83,28 +83,6 @@ def list_articles(
 
 
 @router.get(
-    "/mine",
-    response_model=ArticleListResponse,
-    summary="List articles available in the authoring studio",
-    description=(
-        "Authors see their own articles in every status. Editors and admins see "
-        "all articles. Readers are forbidden."
-    ),
-    responses={401: AUTH_REQUIRED, 403: FORBIDDEN, 422: VALIDATION},
-)
-def list_my_articles(
-    current_user: CurrentUser,
-    article_service: ArticleServiceDep,
-    page: _PAGE = 1,
-    page_size: _PAGE_SIZE = 12,
-) -> ArticleListResponse:
-    items, total = article_service.list_for_author(
-        current_user=current_user, page=page, page_size=page_size
-    )
-    return article_page(items, total, page, page_size)
-
-
-@router.get(
     "/featured",
     response_model=ArticleListResponse,
     summary="List featured articles",
@@ -148,12 +126,18 @@ def list_trending_articles(
 @router.get(
     "/mine",
     response_model=ArticleListResponse,
-    summary="List my articles",
+    summary="List articles available in the authoring studio",
     description=(
-        "Returns all articles authored by the signed-in user across all statuses "
-        "(`draft`, `in_review`, `published`, `archived`)."
+        "Returns the caller's articles across all statuses (`draft`, `in_review`, "
+        "`published`, `archived`); editors and admins see every article. Filter "
+        "with `status`. Readers are forbidden."
     ),
-    responses={200: {"description": "A page of the caller's articles."}, 401: AUTH_REQUIRED},
+    responses={
+        200: {"description": "A page of the caller's articles."},
+        401: AUTH_REQUIRED,
+        403: FORBIDDEN,
+        422: VALIDATION,
+    },
 )
 def list_my_articles(
     current_user: CurrentUser,

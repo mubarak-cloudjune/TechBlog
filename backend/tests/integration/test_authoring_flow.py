@@ -90,4 +90,4 @@ def test_ai_status_endpoint_never_exposes_secret(client: TestClient) -> None:
     body = res.json()
     assert "configured" in body
     assert "apiKey" not in body
-    assert "geminiApiKey" not in body
+    assert "groqApiKey" not in body

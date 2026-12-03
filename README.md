@@ -2,13 +2,43 @@
 
 **A full-stack AI-assisted technology publication.** TechBlog pairs a FastAPI +
 PostgreSQL API with a React + TypeScript reading room, an authoring studio, a
-deterministic recommendation engine and a permission-gated editorial console.
-Gemini is used server-side to suggest article metadata; it never sees a browser
-and never publishes on its own.
+permission-gated editorial console, and an explainable recommendation engine
+that blends behavioural signals with local BGE-M3 embeddings stored in pgvector.
+
+Groq is the only hosted AI provider. It is called **server-side only**, it
+suggests metadata or answers questions about published articles, and it never
+saves or publishes anything by itself. Embeddings are generated locally, so
+article text never leaves the machine for vector search.
 
 - Repository: <https://github.com/mubarak-cloudjune/TechBlog>
 - Default branch: `main`
 - License: not declared in this repository (add one before redistribution)
+
+---
+
+## Table of contents
+
+- [A. Introduction](#a-introduction)
+- [B. Feature highlights](#b-feature-highlights)
+- [C. Technology stack](#c-technology-stack)
+- [D. Architecture](#d-architecture)
+- [E. Repository structure](#e-repository-structure)
+- [F. Database design](#f-database-design)
+- [G. Authentication and authorization](#g-authentication-and-authorization)
+- [H. Article lifecycle and studio](#h-article-lifecycle-and-studio)
+- [I. AI features (Groq)](#i-ai-features-groq)
+- [J. Local embeddings and pgvector](#j-local-embeddings-and-pgvector)
+- [K. Recommendations](#k-recommendations)
+- [L. API reference](#l-api-reference)
+- [M. Setup and installation](#m-setup-and-installation)
+- [N. Environment variables](#n-environment-variables)
+- [O. Running locally](#o-running-locally)
+- [P. Testing and quality](#p-testing-and-quality)
+- [Q. Docker](#q-docker)
+- [R. Troubleshooting](#r-troubleshooting)
+- [S. Git workflow](#s-git-workflow)
+- [T. Limitations and future work](#t-limitations-and-future-work)
+- [U. Author and project information](#u-author-and-project-information)
 
 ---
 
@@ -19,77 +49,66 @@ with two deployable services:
 
 1. **`backend/`** — a FastAPI application using SQLAlchemy 2, Alembic and
    Pydantic v2, backed by PostgreSQL. It owns authentication, content,
-   interactions, recommendations, AI metadata and administration.
+   interactions, recommendations, AI assistance and administration.
 2. **`frontend/`** — a React 18 + TypeScript single-page app built with Vite,
    styled with Tailwind CSS and wired with React Router, TanStack Query, Zustand
    and Axios.
 
-The project is organised in strict layers (router → service → repository →
-model) so that HTTP concerns, business rules and persistence stay separate. The
-result is a codebase you can read top-down: every endpoint has a matching
-service, and every service has a matching repository.
+The project keeps a strict one-way dependency direction:
+
+```text
+api (routers) → services → repositories → models → database
+                        ↘ schemas (camelCase contracts)
+```
+
+- **Routers** parse HTTP input, declare contracts and delegate.
+- **Services** own business rules, authorization and transaction boundaries.
+- **Repositories** query and flush; they never commit or authorize.
+- **Responses** are camelCase (`CamelModel`); Python stays snake_case.
+- **The browser** never receives an AI key, a database credential or a password
+  hash.
 
 ---
 
-## B. Features
+## B. Feature highlights
 
-### Reader experience
-- Long-form articles with structured sections, optional code blocks and callouts
-- Full-text search, category/tag/author filters, featured and trending feeds
-- Persistent bookmarks, likes, reading history and reading progress
-- Topic interests, author following and a personal dashboard
-- Server-generated recommendation feed with human-readable reasons
-- Newsletter subscription and an editorial contact form, both persisted
-
-### Authoring studio
-- Create, edit, submit and publish articles from `/studio`
-- Owner-scoped visibility: authors see their own rows, editors see the workspace
-- Draft/id-based editing, status filters and a review queue
-- Idempotent author-profile linking (`POST /authors/me`)
-- Gemini metadata assistant for title, subtitle, excerpt, SEO description, tags,
-  category and reading time — suggestions only, never auto-saved
-
-### Editorial administration
-- `/admin` console for editors and administrators (read-only overview by default)
-- Publication health: account counts by role, article counts by status, taxonomy
-  totals and the in-review queue
-- Paginated, sanitised account directory (never a password hash or token)
-- Category and tag management through the existing role-checked endpoints
-- No public admin registration; administrators are created with a CLI
-
-### Platform
-- Cookie-based sessions with CSRF protection and refresh-token rotation
-- Argon2 password hashing, email verification and password-reset OTPs
-- Deterministic, explainable recommendations (no embeddings or opaque model)
-- Swagger UI, ReDoc and an OpenAPI schema for the whole API
-- GitHub Actions CI for backend tests and frontend type/lint/build checks
+- Cookie-first authentication with HttpOnly access/refresh cookies, refresh-token
+  rotation with reuse detection, double-submit CSRF and an Origin allow-list.
+- Argon2 password hashing, email verification and password-reset one-time codes.
+- Four roles — `reader`, `author`, `editor`, `admin` — enforced on the server.
+- Structured JSONB articles with sections, callouts and optional code blocks.
+- Draft → in review → published → archived workflow with explicit endpoints.
+- PostgreSQL full-text search, category/tag/topic filtering, featured and
+  trending feeds.
+- Bookmarks, likes with transactional counters, reading history and progress,
+  followed topics and followed authors.
+- Authoring studio with status filters and a live article preview.
+- Editorial console for overview metrics, the review queue, accounts and
+  taxonomy.
+- **Groq** metadata suggestions plus article-grounded chat, summaries and concept
+  explanations. Suggestions are never persisted automatically.
+- **Local BGE-M3** section embeddings stored with **pgvector**, used to blend
+  semantic similarity into recommendations. Missing vectors degrade gracefully
+  to the deterministic scorer.
+- Idempotent demo seeding and a development-only admin bootstrap CLI.
 
 ---
 
-## C. Technology Stack
+## C. Technology stack
 
 | Layer | Technology |
 |---|---|
-| Frontend framework | React 18, TypeScript 5 |
-| Build tool | Vite 6 |
-| Styling | Tailwind CSS 3 |
-| Routing | React Router 6 |
-| Server state | TanStack Query 5 |
-| Client state | Zustand 5 |
-| HTTP | Axios 1 |
-| Forms / validation | React Hook Form, Zod |
-| Icons | lucide-react |
-| Backend framework | FastAPI, Pydantic v2 |
-| ORM / migrations | SQLAlchemy 2, Alembic |
-| Database driver | Psycopg 3 (PostgreSQL); SQLite only for tests |
-| Auth | JWT (HS256), Argon2, HttpOnly cookies, CSRF double-submit |
-| AI provider | Google Gemini (server-side, optional) |
-| Backend tests | pytest |
-| Containerisation | Docker, Docker Compose, nginx |
-| CI | GitHub Actions |
-
-> No vector database, embeddings, message queue, RAG pipeline or autonomous
-> agent is used. Recommendations are deterministic rules over existing tables.
+| Backend framework | FastAPI 0.165, Uvicorn |
+| Data / validation | SQLAlchemy 2.1, Pydantic 2.14, Pydantic Settings |
+| Database | PostgreSQL 18 (16+ supported), psycopg 3 |
+| Migrations | Alembic 1.20 (8 linear revisions) |
+| Security | PyJWT, pwdlib + Argon2, HttpOnly cookies, CSRF |
+| AI provider | **Groq** (`openai/gpt-oss-20b`) over its OpenAI-compatible API |
+| Embeddings | `sentence-transformers` + `BAAI/bge-m3`, 1024 dimensions |
+| Vector store | pgvector (`vector` extension) |
+| Frontend | React 18, TypeScript 5.7, Vite 6, Tailwind CSS 3.4 |
+| Client data | TanStack Query 5, Zustand 5, Axios, React Hook Form + Zod |
+| Tests / quality | pytest, ESLint, TypeScript, production Vite build |
 
 ---
 
@@ -97,18 +116,20 @@ service, and every service has a matching repository.
 
 ```mermaid
 flowchart TD
-    subgraph Browser["Browser (React SPA)"]
-        Pages["Pages / Components"]
+    subgraph Browser["Browser — React SPA"]
+        Pages["Pages and components"]
         Hooks["TanStack Query hooks"]
         Store["Zustand store"]
+        Axios["Axios client<br/>cookies + X-CSRF-Token"]
         Pages --> Hooks
         Pages --> Store
+        Hooks --> Axios
     end
 
-    subgraph API["FastAPI"]
-        Routers["API routers<br/>app/api/v1/endpoints"]
+    subgraph API["FastAPI backend"]
+        Routers["Routers<br/>app/api/v1/endpoints"]
         Deps["Dependencies<br/>auth + service providers"]
-        Services["Services<br/>business rules + authorization"]
+        Services["Services<br/>rules, authorization, transactions"]
         Repos["Repositories<br/>SQLAlchemy queries"]
         Models["Models<br/>SQLAlchemy entities"]
         Schemas["Pydantic schemas<br/>camelCase contracts"]
@@ -119,44 +140,55 @@ flowchart TD
         Repos --> Models
     end
 
-    DB[("PostgreSQL")]
-    Gemini["Google Gemini API"]
+    subgraph AI["AI and retrieval"]
+        Groq["Groq API<br/>chat + JSON metadata"]
+        Local["Local BGE-M3<br/>sentence-transformers"]
+        Vector["pgvector<br/>article_embeddings"]
+    end
 
-    Hooks -->|"Axios + cookies + CSRF"| Routers
+    DB[("PostgreSQL")]
+
+    Axios -->|"JSON over HTTP"| Routers
     Models --> DB
-    Services -->|"server-side key only"| Gemini
+    Services -->|"server-side key only"| Groq
+    Services --> Local
+    Local --> Vector
+    Vector --> DB
 ```
 
-**Rules enforced by the code**
+**Trust boundaries**
 
-- Routers parse HTTP input, declare contracts and delegate.
-- Services own business rules, authorization and transactions.
-- Repositories query and flush; they never commit or authorise.
-- Responses are camelCase (`CamelModel`), Python stays snake_case.
-- The browser never receives a Gemini key, database credential or password hash.
+- The Groq key lives only in the backend environment. It is never sent to the
+  browser, never written to logs, and never returned by any endpoint.
+- Article text sent to Groq is bounded (20,000 characters by default) and only
+  leaves the server for the explicit AI endpoints.
+- Embeddings are computed locally and stored in PostgreSQL; no embedding API is
+  called.
+- The frontend's role checks are cosmetic. Every privileged action is
+  re-authorized by the API.
 
 ---
 
-## E. Repository Structure
+## E. Repository structure
 
-```
+```text
 TechBlog/
 ├── backend/
 │   ├── app/
 │   │   ├── api/
-│   │   │   ├── dependencies.py          # auth + service providers
+│   │   │   ├── dependencies.py          # auth + request-scoped service providers
 │   │   │   └── v1/
 │   │   │       ├── router.py            # mounts every v1 router
 │   │   │       └── endpoints/           # articles, authors, studio, admin, ai, ...
 │   │   ├── core/                        # config, security, permissions, rate limits
 │   │   ├── database/                    # engine, session, declarative base
 │   │   ├── models/                      # SQLAlchemy entities
-│   │   ├── repositories/                # query layer
+│   │   ├── repositories/                # query layer (no commits)
 │   │   ├── schemas/                     # Pydantic request/response models
 │   │   ├── services/                    # business logic + orchestration
 │   │   ├── cli/                         # operator commands (admin bootstrap)
 │   │   └── main.py                      # app factory, CORS, OpenAPI metadata
-│   ├── migrations/                      # Alembic revisions (linear chain)
+│   ├── migrations/                      # Alembic environment + versions
 │   ├── scripts/seed.py                  # idempotent demo catalogue seed
 │   ├── tests/                           # pytest suite (SQLite + temp mailbox)
 │   ├── alembic.ini
@@ -168,7 +200,7 @@ TechBlog/
 │   │   ├── pages/                       # route-level screens (incl. Studio, Admin)
 │   │   ├── components/                  # reusable UI
 │   │   ├── hooks/                       # TanStack Query wrappers
-│   │   ├── services/                    # Axios clients + mock data
+│   │   ├── services/                    # Axios clients
 │   │   ├── store/                       # Zustand app/reader state
 │   │   ├── routes/AppRouter.tsx         # route map
 │   │   └── types/                       # shared TypeScript contracts
@@ -176,22 +208,22 @@ TechBlog/
 │   ├── Dockerfile
 │   ├── nginx.conf
 │   └── .env.example
-├── docker-compose.yml                   # PostgreSQL + API + web client
+├── docker-compose.yml                   # PostgreSQL (pgvector) + API + web client
 ├── .env.example                         # Compose environment template
 ├── .github/workflows/ci.yml             # backend + frontend CI
-├── IMPLEMENTATION_GUIDE.md              # deep implementation notes
+├── IMPLEMENTATION_GUIDE.md              # implementation notes
+├── HEALTH_REPORT.md                     # latest verification report
 ├── PROJECT_AUDIT.md                     # preserved baseline audit
 └── README.md
 ```
 
 ---
 
-## F. Database Design
+## F. Database design
 
-PostgreSQL is the runtime database; the test suite runs against a temporary
-SQLite file. The schema has **18 tables** (15 entities + 3 association tables)
-across five linear Alembic revisions. No migration drops or rewrites existing
-user, article or interaction data.
+PostgreSQL is the runtime database; the test suite uses a temporary SQLite file.
+The current head has **20 application tables** (plus `alembic_version`) across
+**8 linear Alembic revisions**.
 
 ```mermaid
 erDiagram
@@ -211,6 +243,7 @@ erDiagram
     ARTICLES ||--o{ LIKES : "receives"
     ARTICLES ||--o{ BOOKMARKS : "receives"
     ARTICLES ||--o{ READING_HISTORY : "tracked in"
+    ARTICLES ||--o{ ARTICLE_EMBEDDINGS : "has section vectors"
 ```
 
 **Integrity rules**
@@ -218,10 +251,22 @@ erDiagram
 - `articles.category_id` and `articles.author_id` are `RESTRICT`: content is
   never silently deleted as a side effect.
 - `article_tags` cascades on tag deletion; articles are untouched.
-- `users.id`, `authors.id`, `articles.id` are UUIDs.
-- Article bodies are stored as structured JSON sections, validated by Pydantic.
+- `article_embeddings` cascades on article deletion.
+- `users.id`, `authors.id`, `articles.id` and `article_embeddings.id` are UUIDs.
+- Article bodies are structured JSON sections validated by Pydantic.
 
-**Migrations**
+**Migration chain**
+
+| Revision | Purpose |
+|---|---|
+| `b2add18c37c3` | Initial users and posts schema |
+| `c8e2a4f19b3d` | Phase 2 authentication |
+| `d4a7c1e9f2b8` | Phase 3 articles, authors, categories, tags |
+| `e5b8d2f4a1c6` | Phase 4 reader interactions |
+| `f2b7c4d8e9a1` | Phase 6 newsletter and contact |
+| `9c1a7f5d2b30` | `vector` extension + `article_embeddings` |
+| `ab41d7e9c326` | `email_verification_tokens.attempts` |
+| `c4a8f0d1e632` | `demo_seed_records` manifest (head) |
 
 ```bash
 cd backend
@@ -231,9 +276,12 @@ alembic downgrade -1      # roll back one revision
 alembic check             # detect model/migration drift
 ```
 
+> The embedding migration requires the `vector` extension to be installed in the
+> PostgreSQL server. See [Local embeddings and pgvector](#j-local-embeddings-and-pgvector).
+
 ---
 
-## G. Authentication & Authorization
+## G. Authentication and authorization
 
 Sessions are cookie-based and CSRF-protected:
 
@@ -260,7 +308,7 @@ Sessions are cookie-based and CSRF-protected:
 - Studio visibility: authors see only their own rows; editors/admins see the
   whole workspace. Someone else's draft is a `404`.
 - Frontend roles are never trusted — every studio, AI and admin request is
-  re-authorised on the server.
+  re-authorized on the server.
 
 ### Admin bootstrap
 
@@ -280,13 +328,13 @@ cd backend
 
 ---
 
-## H. Article Lifecycle
+## H. Article lifecycle and studio
 
 ```mermaid
 stateDiagram-v2
     [*] --> draft: create
     draft --> in_review: submit-review
-    in_review --> published: publish (editor/admin, or owner)
+    in_review --> published: publish (editor/admin or owner)
     draft --> published: publish (owner self-publish)
     published --> archived: archive
     in_review --> archived: archive
@@ -308,7 +356,7 @@ stateDiagram-v2
 | `GET` | `/api/v1/studio/me` | Can the caller write? Is an author profile linked? |
 | `GET` | `/api/v1/studio/articles` | My articles (editors: full workspace), filterable by `status` |
 | `GET` | `/api/v1/studio/articles/{id}` | Load one article; drafts are owner/editor only |
-| `GET` | `/api/v1/articles/mine` | Compatibility view of the caller's articles |
+| `GET` | `/api/v1/articles/mine` | Caller's articles; editors/admins see all, filterable by `status` |
 | `POST` | `/api/v1/authors/me` | Idempotently link an author profile to the account |
 
 **Frontend routes**
@@ -320,33 +368,44 @@ stateDiagram-v2
 
 ---
 
-## I. AI Features (Gemini)
+## I. AI features (Groq)
 
-Gemini generates **metadata suggestions only**. Nothing is persisted or
-published by the AI call; the editor applies suggestions and saves through
-`PATCH /api/v1/articles/{id}`.
+Groq is the only hosted AI provider. It powers four features, all server-side:
+
+| Feature | Endpoint | Behaviour |
+|---|---|---|
+| Metadata suggestions | `POST /api/v1/ai/metadata` | Title, subtitle, excerpt, SEO description, tags, category, reading level/time |
+| Article chat | `POST /api/v1/ai/articles/{slug}/chat` | Answers grounded in the published article and its vectors |
+| Summary | `POST /api/v1/ai/articles/{slug}/summarize` | Short, key-takeaways or important-concepts summary |
+| Concept explainer | `POST /api/v1/ai/articles/{slug}/explain` | Beginner or technical explanation |
+
+**Suggestions are never persisted.** The metadata endpoint returns a validated
+object; the editor applies it locally and saves through
+`PATCH /api/v1/articles/{id}`. Nothing is published automatically.
 
 ### Configuration (server only)
 
 ```dotenv
-GEMINI_API_KEY=            # leave empty to disable the endpoint
-GEMINI_MODEL=gemini-2.5-flash
-GEMINI_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta
-GEMINI_TIMEOUT_SECONDS=20
-GEMINI_MAX_INPUT_CHARS=20000
-GEMINI_MAX_OUTPUT_TOKENS=1024
+GROQ_API_KEY=                 # leave empty to disable hosted AI
+GROQ_API_BASE_URL=https://api.groq.com/openai/v1
+GROQ_MODEL=openai/gpt-oss-20b
+GROQ_MAX_TOKENS=2048          # reasoning + JSON answer share this budget
+GROQ_REASONING_EFFORT=low     # gpt-oss only: low | medium | high
+GROQ_TEMPERATURE=0.3
+GROQ_TIMEOUT_SECONDS=30
+GROQ_MAX_INPUT_CHARS=20000
 RATE_LIMIT_AI_METADATA=10
 RATE_LIMIT_AI_METADATA_WINDOW_SECONDS=300
 ```
 
-### Endpoints
+When `GROQ_API_KEY` is empty, AI endpoints fail closed with
+`503 AI_NOT_CONFIGURED`. `GET /api/v1/ai/status` reports only `configured`,
+`provider`, `model`, the feature list and embedding readiness; it never returns
+the key.
 
-| Method | Path | Auth | Notes |
-|---|---|---|---|
-| `GET` | `/api/v1/ai/status` | public | Reports `configured`, `model`, features; never the key |
-| `POST` | `/api/v1/ai/metadata` | author/editor/admin | Returns validated suggestions |
+### Request / response
 
-`POST /ai/metadata` request:
+`POST /api/v1/ai/metadata` (author/editor/admin only):
 
 ```json
 {
@@ -356,8 +415,6 @@ RATE_LIMIT_AI_METADATA_WINDOW_SECONDS=300
   "tags": ["Inference"]
 }
 ```
-
-Response:
 
 ```json
 {
@@ -369,33 +426,142 @@ Response:
   "category": "artificial-intelligence",
   "readingLevel": "advanced",
   "readingTimeMinutes": 7,
-  "model": "gemini-2.5-flash",
-  "provider": "gemini"
+  "model": "openai/gpt-oss-20b",
+  "provider": "groq"
 }
 ```
 
 ### Safety and failure handling
 
-- **Key:** backend only, sent as an `x-goog-api-key` header; never in a query
-  string, response or frontend build.
+- **Key:** backend only, sent as an `Authorization: Bearer …` header; never in a
+  query string, response or frontend build, and never logged.
 - **Size:** content is capped at 20,000 characters at both schema and service
   level.
-- **Timeout:** every provider call honours `GEMINI_TIMEOUT_SECONDS`.
-- **Validation:** the model must return a JSON object; fenced code is stripped,
-  the shape is validated, and unusable output is rejected.
+- **Timeout:** every provider call honours `GROQ_TIMEOUT_SECONDS`, with one
+  bounded retry for transient failures.
+- **JSON mode:** requests use Groq's `response_format: json_object`. If a
+  reasoning model exhausts its budget before emitting JSON
+  (`json_validate_failed`), the client retries once in free-form mode; the
+  prompt already requests JSON and the parser tolerates fenced output.
+- **Validation:** fenced code is stripped, the shape is validated, and unusable
+  output is rejected.
 - **Vocabulary mapping:** suggested tags map onto existing tag rows and unknown
   tags are dropped; category suggestions must match an existing slug.
 - **Failure codes:** empty key → `503 AI_NOT_CONFIGURED`; timeout → `502
-  AI_TIMEOUT`; unreachable → `502 AI_UNAVAILABLE`; malformed output → `502
-  AI_INVALID_JSON`; provider `429` → `429 AI_QUOTA_EXCEEDED` with `Retry-After`.
-- **Rate limit:** per-account sliding window (default 10 requests / 5 minutes).
-- **Test seam:** `AiMetadataService` accepts any object with
-  `generate_json(system_instruction, prompt)`, so tests inject a fake and never
-  call Google.
+  AI_TIMEOUT`; unreachable → `502 AI_UNAVAILABLE`; malformed/empty output → `502
+  AI_INVALID_RESPONSE` / `AI_EMPTY_RESPONSE`; provider `429` → `429
+  AI_QUOTA_EXCEEDED` with `Retry-After`.
+- **Rate limit:** per-account sliding window (default 10 requests / 5 minutes)
+  on top of the provider quota.
+- **Test seam:** `AiMetadataService` and `ArticleAiService` accept any object with
+  `generate_json` / `generate_text`, so tests inject a deterministic fake and
+  never call Groq.
 
-### Recommendations
+---
 
-`GET /api/v1/users/me/recommendations` is deterministic and anonymous-friendly:
+## J. Local embeddings and pgvector
+
+Article section vectors are generated locally with **BAAI/bge-m3** (1024
+dimensions) and stored in `article_embeddings.embedding` (`vector(1024)`).
+
+- Embeddings are refreshed when a published article is created, updated,
+  published or archived.
+- The refresh is best-effort: a failure never blocks publishing.
+- Identical section content is skipped via a SHA-256 `content_hash`.
+- When the `vector` extension or `article_embeddings` table is missing, semantic
+  retrieval is skipped with a single warning and the deterministic recommendation
+  path is used. Nothing returns a 500.
+
+### Installing pgvector
+
+**Option 1 — Docker (recommended for a clean environment).** The compose file
+already uses the `pgvector/pgvector:pg16` image, which ships the extension.
+
+**Option 2 — native PostgreSQL on Windows.** pgvector is not bundled with the
+PostgreSQL installer. You need `vector.dll` plus the extension SQL files.
+
+The verified build for this machine is pgvector **0.8.7 for PostgreSQL 18 x64**
+from <https://github.com/1Henryc/pgvector-windows-binaries/releases/tag/v0.8.7>.
+Verify the published SHA-256 before using any third-party binary:
+
+```powershell
+# Download the zip and SHA256SUMS.txt from the release, then:
+(Get-FileHash .\pgvector-v0.8.7-pg18-windows-x64.zip -Algorithm SHA256).Hash
+# Expected: 54E767B3F6F1B9A2B61363F999D1CC090A975831B9A052487D2DCA65456EE925
+```
+
+**2a. Standard install (needs an elevated shell).**
+
+```powershell
+# Run PowerShell as Administrator
+$zip = 'C:\path\to\pgvector-v0.8.7-pg18-windows-x64.zip'
+$tmp = "$env:TEMP\pgvector-extract"
+Expand-Archive $zip -DestinationPath $tmp -Force
+Copy-Item "$tmp\lib\vector.dll" 'C:\Program Files\PostgreSQL\18\lib\' -Force
+Copy-Item "$tmp\share\extension\*" 'C:\Program Files\PostgreSQL\18\share\extension\' -Force
+Restart-Service postgresql-x64-18
+```
+
+Then, as the database superuser:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+```
+
+**2b. No-admin alternative (used on this machine).** PostgreSQL 18 supports
+`extension_control_path`, so the files can live in a directory the service
+account can read (for example `C:\Users\Public\pgvector\18`):
+
+```powershell
+$dest = 'C:\Users\Public\pgvector\18'
+New-Item -ItemType Directory -Force -Path $dest | Out-Null
+Expand-Archive $zip -DestinationPath $dest -Force
+```
+
+```sql
+ALTER SYSTEM SET dynamic_library_path = '$libdir;C:/Users/Public/pgvector/18/lib';
+ALTER SYSTEM SET extension_control_path = '$system;C:/Users/Public/pgvector/18/share';
+SELECT pg_reload_conf();
+CREATE EXTENSION IF NOT EXISTS vector;
+```
+
+`extension_control_path` points at the directory that contains `extension/`
+(PostgreSQL appends that segment automatically). The `$libdir` and `$system`
+entries keep the bundled extensions working. To undo:
+
+```sql
+ALTER SYSTEM RESET dynamic_library_path;
+ALTER SYSTEM RESET extension_control_path;
+SELECT pg_reload_conf();
+```
+
+**Option 3 — build from source.** With Visual Studio Build Tools and `nmake`:
+
+```powershell
+git clone --branch v0.8.7 https://github.com/pgvector/pgvector.git
+cd pgvector
+$env:PGROOT = 'C:\Program Files\PostgreSQL\18'
+nmake /F Makefile.win
+nmake /F Makefile.win install
+```
+
+After the extension is available, apply the migration:
+
+```powershell
+cd backend
+.\TechBlog\Scripts\python.exe -m alembic upgrade head
+```
+
+> Embedding model weights are downloaded on first use and cached by
+> `sentence-transformers`. Publishing still works if the download fails.
+
+---
+
+## K. Recommendations
+
+`GET /api/v1/users/me/recommendations` is deterministic and anonymous-friendly.
+When vectors exist, BGE-M3 similarity is blended in; otherwise the behavioural
+score stands alone.
 
 | Signal | Effect |
 |---|---|
@@ -409,15 +575,20 @@ Response:
 | Popularity (`views/5000 + likes/50`, capped) | up to `+3` |
 | Already read | `−6` |
 | Already liked/bookmarked | `+0.5` |
+| Semantic similarity to engaged articles | up to `+10` |
 
 Only published articles are scored; the pool is the newest 400 published rows.
 Each item returns `score`, human-readable `reasons` and stable `reasonCodes`.
 Guests and accounts with no signals receive a fallback with
-`personalized: false`. No embeddings or vector store are involved.
+`personalized: false`.
+
+`GET /api/v1/articles/{slug}/related` returns similar published articles, using
+the article's averaged section vector when available and a category/popularity
+fallback otherwise.
 
 ---
 
-## J. API Reference
+## L. API reference
 
 All routes are served under `/api/v1`. The same routers are also mounted without
 the prefix (hidden from the docs) for backwards compatibility. Interactive docs:
@@ -431,15 +602,15 @@ the prefix (hidden from the docs) for backwards compatibility. Interactive docs:
 | Authentication | `/api/v1/auth/*` |
 | Profile, sessions, bookmarks, likes, history | `/api/v1/users/me*` |
 | Articles, search, feeds, publishing | `/api/v1/articles*` |
-| Authors & following | `/api/v1/authors*` |
+| Authors and following | `/api/v1/authors*` |
 | Categories | `/api/v1/categories*` |
 | Tags | `/api/v1/tags*` |
 | Topics | `/api/v1/topics*` |
 | Authoring studio | `/api/v1/studio/*` |
-| Recommendations | `/api/v1/users/me/recommendations` |
-| AI metadata | `/api/v1/ai/status`, `/api/v1/ai/metadata` |
+| Recommendations | `/api/v1/users/me/recommendations`, `/api/v1/articles/{slug}/related` |
+| AI | `/api/v1/ai/status`, `/api/v1/ai/metadata`, `/api/v1/ai/articles/{slug}/*` |
 | Administration | `/api/v1/admin/overview`, `/api/v1/admin/users` |
-| Newsletter & contact | `/api/v1/newsletter/*`, `/api/v1/contact` |
+| Newsletter and contact | `/api/v1/newsletter/*`, `/api/v1/contact` |
 | Health | `/health`, `/health/ready` |
 
 The error envelope is stable:
@@ -450,63 +621,86 @@ The error envelope is stable:
 
 ---
 
-## K. Setup & Installation
+## M. Setup and installation
 
-**Prerequisites:** Python 3.13 (developed on it; 3.11+ works), Node.js 20+,
-PostgreSQL 15+ (or Docker).
+**Prerequisites:** Python 3.11+ (developed on 3.14), Node.js 20+,
+PostgreSQL 16+ with the `vector` extension (or Docker).
 
 ### Backend
 
-```bash
+```powershell
 cd backend
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+python -m venv TechBlog
+.\TechBlog\Scripts\python.exe -m pip install -r requirements.txt
 
-cp .env.example .env                # set DATABASE_URL and SECRET_KEY
-createdb tech_blog                  # or: psql -c "CREATE DATABASE tech_blog"
+Copy-Item .env.example .env         # set DATABASE_URL, SECRET_KEY, GROQ_API_KEY
+.\TechBlog\Scripts\python.exe -m alembic upgrade head
+.\TechBlog\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+```bash
+# macOS / Linux equivalent
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
 alembic upgrade head
-uvicorn app.main:app --host 127.0.0.1 --port 8000
+uvicorn app.main:app --reload --port 8000
+```
+
+Create the database first if it does not exist:
+
+```powershell
+& 'C:\Program Files\PostgreSQL\18\bin\createdb.exe' -U postgres techblog
 ```
 
 ### Frontend
 
-```bash
+```powershell
 cd frontend
-cp .env.example .env.local          # defaults target the local API
+Copy-Item .env.example .env.local
 npm ci
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
 ### Seed content and create an administrator
 
-```bash
+```powershell
 cd backend
-python -m scripts.seed
-python -m app.cli.bootstrap_admin --email admin@techblog.local --name "Admin"
+.\TechBlog\Scripts\python.exe -m scripts.seed
+.\TechBlog\Scripts\python.exe -m app.cli.bootstrap_admin --email admin@techblog.local --name "Admin"
 ```
+
+The seed is idempotent: it skips any slug that already exists and never deletes
+user data.
 
 ---
 
-## L. Environment Variables
+## N. Environment variables
 
 Backend (`backend/.env`) — see [`backend/.env.example`](backend/.env.example):
 
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | SQLAlchemy URL, e.g. `postgresql+psycopg://user:pw@host:5432/tech_blog` |
+| `DATABASE_URL` | SQLAlchemy URL, e.g. `postgresql+psycopg://user:pw@host:5432/techblog` |
 | `SECRET_KEY` | JWT signing key (required, never commit it) |
+| `JWT_ALGORITHM` | JWT signing algorithm (default `HS256`) |
 | `ENVIRONMENT` | `development` / `test` / `staging` / `production` |
-| `FRONTEND_URL` | The one credentialed browser origin trusted by CORS and CSRF |
+| `FRONTEND_URL` | The credentialed browser origin trusted by CORS and CSRF |
 | `EXTRA_CORS_ORIGINS` | Optional JSON array of additional trusted origins |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` / `REFRESH_TOKEN_EXPIRE_DAYS` | Session lifetimes |
 | `COOKIE_SECURE` / `COOKIE_SAMESITE` / `COOKIE_DOMAIN` | Cookie attributes |
-| `EMAIL_BACKEND` | `file` (development outbox) or `null` |
+| `EMAIL_BACKEND` | `file` (development outbox), `smtp` or `null` |
 | `DEV_MAIL_DIR` | Where the development email adapter writes `outbox.jsonl` |
 | `EMAIL_FROM` / `CONTACT_INBOX` | Notification branding and editorial inbox |
 | `EXPOSE_DEV_CODES` | Returns one-time codes in non-production responses |
 | `RATE_LIMIT_*` | In-process limits for auth, OTP and AI |
-| `GEMINI_*` | Gemini key, model, base URL, size/timeout limits (optional) |
+| `GROQ_API_KEY` | Server-side Groq key; empty disables hosted AI |
+| `GROQ_API_BASE_URL` / `GROQ_MODEL` | Provider endpoint and model |
+| `GROQ_MAX_TOKENS` / `GROQ_TEMPERATURE` / `GROQ_TIMEOUT_SECONDS` | Generation limits |
+| `GROQ_REASONING_EFFORT` | `low`/`medium`/`high` for gpt-oss models |
+| `GROQ_MAX_INPUT_CHARS` | Maximum draft/context characters sent to Groq |
+| `EMBEDDING_*` | Local model, dimension, device, batch size and enable flag |
 
 Frontend (`frontend/.env.local`):
 
@@ -520,9 +714,12 @@ The API trusts `http://localhost:5173` and `http://127.0.0.1:5173` in
 development. Any other origin must be set as `FRONTEND_URL` and match the
 browser's `Origin` exactly (scheme and port included).
 
+> If an older `.env` still uses `ALGORITHM=…`, the value is ignored; rename it to
+> `JWT_ALGORITHM`. The default is already `HS256`.
+
 ---
 
-## M. Running Locally
+## O. Running locally
 
 | Service | URL |
 |---|---|
@@ -533,72 +730,98 @@ browser's `Origin` exactly (scheme and port included).
 | PostgreSQL | `localhost:5432` |
 
 Health probes: `GET /health` (liveness) and `GET /health/ready` (database
-reachability). The API is served at `/api/v1`; the client reads
-`VITE_API_BASE_URL` and defaults to API mode.
+reachability). AI readiness: `GET /api/v1/ai/status`.
+
+Start the backend and frontend in two terminals:
+
+```powershell
+# terminal 1
+cd backend
+.\TechBlog\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+
+# terminal 2
+cd frontend
+npm run dev -- --host 127.0.0.1 --port 5173
+```
 
 ---
 
-## N. Testing & Quality
+## P. Testing and quality
 
 ### Backend
 
-```bash
+```powershell
 cd backend
-python -m pytest -q
+.\TechBlog\Scripts\python.exe -m pytest -q
 ```
 
-The suite runs against a temporary SQLite file and a temporary mailbox — it
-never touches a development database and never calls Gemini. It currently
-contains **304 passing tests** covering authentication, CSRF/refresh rotation,
-article CRUD and ownership, publishing transitions, studio visibility,
-recommendations, AI validation and failure mapping, admin bootstrap and docs.
+The suite runs against a temporary SQLite file and a temporary mailbox — it never
+touches a development database and never calls Groq. It currently contains
+**311 passing tests** covering authentication, CSRF/refresh rotation, article
+CRUD and ownership, publishing transitions, studio visibility, recommendations,
+embedding fallbacks, AI validation and failure mapping, admin bootstrap and docs.
 
 ### Frontend
 
-```bash
+```powershell
 cd frontend
-npx tsc --noEmit -p tsconfig.app.json
-npx eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0
-npm run build
+npm run lint
+npm run build        # tsc -b && vite build
+npm run typecheck    # optional standalone TypeScript check
 ```
 
-All three gates pass. There is no frontend unit-test runner in this repository;
+All gates pass locally. There is no frontend unit-test runner in this repository;
 behaviour is covered by TypeScript, ESLint, the production build and browser
-end-to-end journeys.
+journeys.
 
 ### CI
 
 `.github/workflows/ci.yml` runs on pushes to `main`/`feature/**` and on pull
 requests:
 
-- **Backend** — install `requirements.txt`, then `pytest -q`.
+- **Backend** — install `requirements.txt`, then `pytest -q` (Python 3.13).
 - **Frontend** — `npm ci`, TypeScript check, ESLint with zero warnings, and a
-  production build.
+  production build (Node 22).
 
 No deployment pipeline and no secrets are required.
 
 ---
 
-## O. Docker
+## Q. Docker
 
 ```bash
 cp .env.example .env
-# edit SECRET_KEY (and the database password) in .env
+# edit SECRET_KEY and the database password in .env
 docker compose up --build
 ```
 
-Compose runs three services — PostgreSQL 16, the API (which applies
-`alembic upgrade head` before starting) and an nginx-served web client. It is
-configured for **development**: `ENVIRONMENT=development` and non-Secure cookies
-because the client runs on plain HTTP.
+Compose runs three services — PostgreSQL 16 with **pgvector**, the API (which
+applies `alembic upgrade head` before starting) and an nginx-served web client.
+It is configured for **development**: `ENVIRONMENT=development` and non-Secure
+cookies because the client runs on plain HTTP.
 
 For production, run the images behind TLS, set `ENVIRONMENT=production` (Secure
-cookies are then enforced), and provide real email and secret values. The frontend
-image builds with `VITE_DATA_MODE=api` and `VITE_AUTH_MODE=api`.
+cookies are then enforced), and provide real email and secret values. The
+frontend image builds with `VITE_DATA_MODE=api` and `VITE_AUTH_MODE=api`.
 
 ---
 
-## P. Git Workflow
+## R. Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `extension "vector" is not available` during `alembic upgrade head` | pgvector is not installed in the server. Follow [Installing pgvector](#installing-pgvector), then re-run the migration. |
+| `could not access file "$libdir/vector"` | `vector.dll` is not on `dynamic_library_path`. Re-check the path and `SELECT pg_reload_conf();`. |
+| AI returns `503 AI_NOT_CONFIGURED` | `GROQ_API_KEY` is empty. Add it to `backend/.env` and restart the API. |
+| AI returns `502 AI_PROVIDER_ERROR` | The provider rejected the request. Check `GROQ_MODEL` is available on your Groq account (`GET https://api.groq.com/openai/v1/models`). |
+| AI returns `502 AI_INVALID_RESPONSE` | The model emitted unusable JSON. The client already retries once; reduce `GROQ_MAX_INPUT_CHARS` or lower `GROQ_TEMPERATURE`. |
+| Recommendations lack semantic reasons | `article_embeddings` is empty (vectors are generated on publish) or the embedding model is disabled. The deterministic path still works. |
+| Login works but writes fail with 403 | The CSRF cookie/header pair is missing. Call `GET /api/v1/auth/csrf` first and echo `X-CSRF-Token`. |
+| CORS error in the browser | The exact origin must be `FRONTEND_URL` (or a development localhost origin). No wildcards with credentials. |
+
+---
+
+## S. Git workflow
 
 - `main` — the protected integration branch.
 - `feature/<name>` — one branch per feature or finalization pass.
@@ -617,16 +840,18 @@ git push -u origin feature/my-change
 
 `.gitignore` excludes `.env` files, virtual environments, `node_modules`, build
 output and development mail. Only `*.env.example` templates are tracked. Never
-commit a real `SECRET_KEY`, database password or `GEMINI_API_KEY`.
+commit a real `SECRET_KEY`, database password or `GROQ_API_KEY`.
 
 ---
 
-## Q. Limitations
+## T. Limitations and future work
 
-- **No live Gemini verification in CI.** Tests use a deterministic fake; a real
+- **AI is optional and synchronous.** There is no background job queue; AI
+  calls are bounded request/response operations with a timeout.
+- **No live Groq verification in CI.** Tests use a deterministic fake; a real
   key is required to exercise the provider locally.
-- **No vector search or embeddings.** Recommendations are deterministic rules,
-  not semantic similarity.
+- **Embedding generation is lazy.** Vectors are created on publish/update and
+  require a one-time model download; the app degrades gracefully without them.
 - **Views are not tracked.** `views_count` exists but is not incremented, so
   popularity leans on likes.
 - **Author self-publish.** Authors may publish their own articles; remove the
@@ -637,16 +862,11 @@ commit a real `SECRET_KEY`, database password or `GEMINI_API_KEY`.
   store (e.g. Redis) behind the same `enforce_rate_limit` interface.
 - **Email is a development adapter** (`file`/`null`); wire a real provider for
   production.
-- **No background jobs.** AI metadata is a synchronous request with a timeout.
 - **No frontend unit tests.** TypeScript, ESLint and the production build are the
   automated gates.
 
----
+Planned improvements:
 
-## R. Future Enhancements
-
-- Exercise a real Gemini key against staging and tune prompts on a small
-  editorial sample.
 - Add view tracking to strengthen popularity and recommendations.
 - Add reviewer actions (request changes) and notifications to the review queue.
 - Move rate limiting to Redis for horizontal scaling.
@@ -656,15 +876,16 @@ commit a real `SECRET_KEY`, database password or `GEMINI_API_KEY`.
 
 ---
 
-## S. Author & Project Information
+## U. Author and project information
 
 - **Author:** Mubarak
 - **Repository:** <https://github.com/mubarak-cloudjune/TechBlog>
 - **Documentation:** see [`IMPLEMENTATION_GUIDE.md`](IMPLEMENTATION_GUIDE.md) for
-  layer-by-layer implementation notes and [`PROJECT_AUDIT.md`](PROJECT_AUDIT.md)
+  layer-by-layer implementation notes, [`HEALTH_REPORT.md`](HEALTH_REPORT.md)
+  for the latest verification results, and [`PROJECT_AUDIT.md`](PROJECT_AUDIT.md)
   for the preserved baseline audit.
-- **Status:** active development; backend and frontend checks pass locally and in
-  CI.
+- **Status:** active development; backend tests and frontend checks pass locally
+  and in CI.
 
 Contributions are welcome through feature branches and pull requests. Please keep
 changes layered (router → service → repository), preserve ownership and role
