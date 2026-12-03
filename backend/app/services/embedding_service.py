@@ -13,8 +13,24 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.models.article import Article, ArticleStatus
 from app.models.article_embedding import ArticleEmbedding
+from app.repositories.article_embedding_repository import vector_storage_available
 
 logger = logging.getLogger("techblog.embeddings")
+
+_missing_storage_warned = False
+
+
+def _warn_missing_storage() -> None:
+    """Warn once per process; publishing must never fail because of embeddings."""
+    global _missing_storage_warned
+    if _missing_storage_warned:
+        return
+    _missing_storage_warned = True
+    logger.warning(
+        "Vector storage is unavailable (pgvector extension or article_embeddings "
+        "table missing). Article publishing continues without embeddings; run "
+        "`alembic upgrade head` once pgvector is installed."
+    )
 
 
 @lru_cache(maxsize=1)
@@ -117,6 +133,9 @@ class ArticleEmbeddingService:
         self.embedder = embedder or LocalEmbeddingService(self.settings)
 
     def refresh_article(self, article: Article) -> bool:
+        if not vector_storage_available(self.db):
+            _warn_missing_storage()
+            return False
         try:
             if article.status != ArticleStatus.PUBLISHED.value or not self.settings.embedding_enabled:
                 self.db.query(ArticleEmbedding).filter_by(article_id=article.id).delete()

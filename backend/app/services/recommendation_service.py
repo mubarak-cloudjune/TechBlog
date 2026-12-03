@@ -170,23 +170,33 @@ class RecommendationService:
 
     def related(self, article: Article, *, limit: int = 6) -> list[RecommendedArticle]:
         settings = get_settings()
-        vectors = self.embeddings.for_articles(
-            {article.id}, model_name=settings.embedding_model
-        )
         scores: dict[object, float] = {}
-        if vectors and self.embeddings.is_postgres:
-            vector = [
-                sum(row.embedding[index] for row in vectors) / len(vectors)
-                for index in range(settings.embedding_dimension)
-            ]
-            norm = math.sqrt(sum(value * value for value in vector))
-            if norm:
-                pool = self.articles.recommendation_pool(limit=POOL_LIMIT)
-                scores = self.embeddings.semantic_scores(
-                    {item.id for item in pool if item.id != article.id},
-                    [value / norm for value in vector],
-                    model_name=settings.embedding_model,
-                )
+        try:
+            vectors = self.embeddings.for_articles(
+                {article.id}, model_name=settings.embedding_model
+            )
+            if vectors and self.embeddings.is_postgres:
+                vector = [
+                    sum(row.embedding[index] for row in vectors) / len(vectors)
+                    for index in range(settings.embedding_dimension)
+                ]
+                norm = math.sqrt(sum(value * value for value in vector))
+                if norm:
+                    pool = self.articles.recommendation_pool(limit=POOL_LIMIT)
+                    scores = self.embeddings.semantic_scores(
+                        {item.id for item in pool if item.id != article.id},
+                        [value / norm for value in vector],
+                        model_name=settings.embedding_model,
+                    )
+        except Exception:
+            # Semantic retrieval is an enhancement: never let it break the page.
+            self.db.rollback()
+            logger.warning(
+                "related-article semantic retrieval unavailable; using the "
+                "deterministic fallback",
+                exc_info=True,
+            )
+            scores = {}
 
         candidates = [
             item
@@ -305,7 +315,11 @@ class RecommendationService:
             )
         except Exception:
             self.db.rollback()
-            logger.exception("could not load reader article embeddings")
+            logger.warning(
+                "could not load reader article embeddings; falling back to "
+                "deterministic signals",
+                exc_info=True,
+            )
             return None
         by_article: dict[object, list[list[float]]] = {}
         for row in rows:

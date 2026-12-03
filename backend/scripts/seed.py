@@ -136,8 +136,8 @@ ARTICLES: list[dict[str, object]] = [
         ],
     },
     {
-        "slug": "structured-outputs-with-gemini-and-pydantic",
-        "title": "Reliable Structured Outputs with Gemini and Pydantic",
+        "slug": "structured-outputs-with-groq-and-pydantic",
+        "title": "Reliable Structured Outputs with Groq and Pydantic",
         "subtitle": "Enforcing strict JSON schemas for production AI workflows.",
         "excerpt": "Use Pydantic models to validate LLM responses, handle retries cleanly, and eliminate brittle regex parsing.",
         "category": "artificial-intelligence",

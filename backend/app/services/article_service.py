@@ -139,15 +139,19 @@ class ArticleService:
         sort: SortKey = "latest",
         status: str | None = None,
     ) -> tuple[list[Article], int]:
-        author = self.authors.get_by_user_id(current_user.id)
-        if author is None:
-            return [], 0
+        require_roles(current_user, WRITING_ROLES, action="view authoring articles")
+        author_id = None
+        if not is_editorial(current_user):
+            author = self.authors.get_by_user_id(current_user.id)
+            if author is None:
+                return [], 0
+            author_id = author.id
         statuses = [status] if status else None
         return self.articles.list_paginated(
             page=page,
             page_size=page_size,
             published_only=False,
-            author_id=author.id,
+            author_id=author_id,
             sort=sort,
             statuses=statuses,
         )
@@ -162,23 +166,6 @@ class ArticleService:
             if not (is_editorial(viewer) or owns_article(article, viewer)):
                 raise NotFoundError("Article not found")
         return article
-
-    def list_for_author(
-        self, *, current_user: User, page: int, page_size: int
-    ) -> tuple[list[Article], int]:
-        require_roles(current_user, WRITING_ROLES, action="view authoring articles")
-        author_id = None
-        if not is_editorial(current_user):
-            author = self.authors.get_by_user_id(current_user.id)
-            if author is None:
-                return [], 0
-            author_id = author.id
-        return self.articles.list_paginated(
-            page=page,
-            page_size=page_size,
-            published_only=False,
-            author_id=author_id,
-        )
 
     def trending(self, *, limit: int = 6) -> list[tuple[Article, int]]:
         return [(article, rank) for rank, article in enumerate(self.articles.trending(limit=limit), start=1)]

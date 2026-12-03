@@ -34,7 +34,7 @@ jobs:
 
       - name: Run pytest
         # The suite creates its own temporary SQLite database and never needs a
-        # PostgreSQL service, a mailbox or a Gemini key.
+        # PostgreSQL service, a mailbox or a Groq key.
         run: python -m pytest -q
 
   frontend:
