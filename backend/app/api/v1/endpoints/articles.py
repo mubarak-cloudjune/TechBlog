@@ -83,6 +83,28 @@ def list_articles(
 
 
 @router.get(
+    "/mine",
+    response_model=ArticleListResponse,
+    summary="List articles available in the authoring studio",
+    description=(
+        "Authors see their own articles in every status. Editors and admins see "
+        "all articles. Readers are forbidden."
+    ),
+    responses={401: AUTH_REQUIRED, 403: FORBIDDEN, 422: VALIDATION},
+)
+def list_my_articles(
+    current_user: CurrentUser,
+    article_service: ArticleServiceDep,
+    page: _PAGE = 1,
+    page_size: _PAGE_SIZE = 12,
+) -> ArticleListResponse:
+    items, total = article_service.list_for_author(
+        current_user=current_user, page=page, page_size=page_size
+    )
+    return article_page(items, total, page, page_size)
+
+
+@router.get(
     "/featured",
     response_model=ArticleListResponse,
     summary="List featured articles",

@@ -67,6 +67,36 @@ def test_wrong_code_is_rejected(client: TestClient, signed_up: dict, outbox) -> 
     assert client.get("/api/v1/auth/me").json()["emailVerified"] is False
 
 
+def test_wrong_code_attempts_are_capped(
+    client: TestClient, signed_up: dict, outbox
+) -> None:
+    correct = _latest_code(outbox)
+    wrong = "000000" if correct != "000000" else "111111"
+
+    for _ in range(5):
+        response = _verify(client, token=wrong)
+        assert response.status_code == 400
+
+    blocked = _verify(client, token=wrong)
+
+    assert blocked.status_code == 429
+    assert blocked.json()["error"]["code"] == "OTP_ATTEMPTS_EXCEEDED"
+
+
+def test_resend_observes_cooldown(
+    client: TestClient,
+    signed_up: dict,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "resend_verification_cooldown_seconds", 3600)
+
+    response = client.post("/api/v1/auth/resend-verification", headers=csrf_headers(client))
+
+    assert response.status_code == 429
+    assert response.json()["error"]["code"] == "OTP_RESEND_COOLDOWN"
+    assert response.headers["retry-after"]
+
+
 def test_unknown_email_gets_the_same_error(client: TestClient, signed_up: dict, outbox) -> None:
     known_response = _verify(client, token="000000")
     unknown_response = _verify(client, email="nobody@example.com", token=_latest_code(outbox))

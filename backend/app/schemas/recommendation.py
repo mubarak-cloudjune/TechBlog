@@ -1,10 +1,4 @@
-"""Recommendation contracts.
-
-Recommendations are deterministic, explainable and built only from signals the
-reader already produced (followed topics, followed authors, likes, bookmarks and
-reading history). No embeddings, vector store or opaque model is involved, so
-every score can be reproduced from the database.
-"""
+"""Recommendation contracts for explainable behavioral and semantic ranking."""
 
 from __future__ import annotations
 

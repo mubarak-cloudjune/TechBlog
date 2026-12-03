@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Bookmark, Check, Clock, Heart, Share2 } from 'lucide-react';
-import { useArticleBySlugQuery, useArticlesQuery, useAuthorsQuery } from '@/hooks/useArticles';
+import { useArticleBySlugQuery, useAuthorsQuery } from '@/hooks/useArticles';
 import {
   useLikeStatusQuery,
   useReaderActions,
@@ -14,14 +15,20 @@ import { Button } from '@/components/ui/Button';
 import { CoverIllustration } from '@/components/ui/CoverIllustration';
 import { CodeBlock } from '@/components/articles/CodeBlock';
 import { ArticleCard } from '@/components/articles/ArticleCard';
+import { ArticleAiAssistant } from '@/components/articles/ArticleAiAssistant';
 import { ErrorState } from '@/components/ui/StateViews';
 import { cn, formatCompactNumber, formatDate } from '@/utils/formatters';
+import { articleService } from '@/services/articleService';
 
 export default function ArticleDetailsPage() {
   const { slug } = useParams<{ slug: string }>();
   const { data: article, isLoading, isError, refetch } = useArticleBySlugQuery(slug);
   const { data: authors = [] } = useAuthorsQuery();
-  const { data: relatedPool } = useArticlesQuery({ pageSize: 4 });
+  const { data: related = [] } = useQuery({
+    queryKey: ['articles', 'related', slug],
+    queryFn: () => articleService.getRelatedArticles(slug ?? ''),
+    enabled: Boolean(slug),
+  });
 
   const [scrollProgress, setScrollProgress] = useState(12);
   const [sharedCopied, setSharedCopied] = useState(false);
@@ -80,8 +87,6 @@ export default function ArticleDetailsPage() {
 
   const authorMap = Object.fromEntries(authors.map((a) => [a.id, a]));
   const author = authorMap[article.authorId];
-  const related = (relatedPool?.items ?? []).filter((a) => a.id !== article.id).slice(0, 3);
-
   const handleShare = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -265,13 +270,20 @@ export default function ArticleDetailsPage() {
           </div>
         </article>
 
+        <ArticleAiAssistant slug={article.slug} />
+
         <section>
           <h2 className="mb-6 font-serif text-2xl font-semibold text-ink-primary">
             Continue Reading
           </h2>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {related.map((item) => (
-              <ArticleCard key={item.id} article={item} author={authorMap[item.authorId]} />
+            {related.map(({ article: item, reasons }) => (
+              <ArticleCard
+                key={item.id}
+                article={item}
+                author={authorMap[item.authorId]}
+                reasonTag={reasons[0]}
+              />
             ))}
           </div>
         </section>

@@ -6,12 +6,14 @@ modules must be imported here.
 """
 
 from app.models.article import Article, ArticleStatus
+from app.models.article_embedding import ArticleEmbedding
 from app.models.auth_session import AuthSession
 from app.models.author import Author
 from app.models.author_follower import author_followers
 from app.models.bookmark import Bookmark
 from app.models.category import Category
 from app.models.contact_message import ContactMessage
+from app.models.demo_seed_record import DemoSeedRecord
 from app.models.email_verification_token import EmailVerificationToken
 from app.models.like import ArticleLike
 from app.models.newsletter_subscription import NewsletterSubscription
@@ -24,6 +26,7 @@ from app.models.user import User
 
 __all__ = [
     "Article",
+    "ArticleEmbedding",
     "ArticleLike",
     "ArticleStatus",
     "AuthSession",
@@ -31,6 +34,7 @@ __all__ = [
     "Bookmark",
     "Category",
     "ContactMessage",
+    "DemoSeedRecord",
     "EmailVerificationToken",
     "NewsletterSubscription",
     "PasswordResetToken",

@@ -1,4 +1,4 @@
-"""Prompt templates for the Gemini metadata assistant.
+"""Prompt templates for the Groq metadata assistant.
 
 Keeping prompts in one module makes them reviewable and keeps provider-specific
 wording out of the HTTP layer. The model is asked for a strict JSON object; the

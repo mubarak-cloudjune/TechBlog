@@ -30,6 +30,8 @@ os.environ["DEV_MAIL_DIR"] = _mail_dir
 # Development-style code exposure is exercised by dedicated tests that set it
 # explicitly; the default suite asserts the production behaviour (no codes).
 os.environ["EXPOSE_DEV_CODES"] = "false"
+os.environ["EMBEDDING_ENABLED"] = "false"
+os.environ["RESEND_VERIFICATION_COOLDOWN_SECONDS"] = "0"
 
 from collections.abc import Iterator  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -69,6 +71,7 @@ _TABLES_IN_DELETE_ORDER = (
     "user_topics",
     "topics",
     "contact_messages",
+    "article_embeddings",
     "newsletter_subscriptions",
     "article_tags",
     "articles",

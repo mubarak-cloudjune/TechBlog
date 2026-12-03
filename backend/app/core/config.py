@@ -74,7 +74,7 @@ class Settings(BaseSettings):
     password_max_length: int = 128
 
     # --- One-time token TTLs --------------------------------------------------
-    email_verification_ttl_hours: int = 24
+    email_verification_ttl_minutes: int = Field(default=5, ge=1, le=1440)
     password_reset_otp_ttl_minutes: int = 10
     password_reset_otp_max_attempts: int = 5
     password_reset_authorization_ttl_minutes: int = 10
@@ -91,29 +91,38 @@ class Settings(BaseSettings):
     rate_limit_otp_verify_window_seconds: int = 300
     rate_limit_resend_verification: int = 3
     rate_limit_resend_verification_window_seconds: int = 900
+    resend_verification_cooldown_seconds: int = Field(default=60, ge=0, le=3600)
     rate_limit_ai_metadata: int = 10
     rate_limit_ai_metadata_window_seconds: int = 300
 
-    # --- AI (Google Gemini) ---------------------------------------------------
-    # Server-side only. The frontend never receives this key; when it is unset
-    # the AI endpoints fail closed with 503 AI_NOT_CONFIGURED.
-    gemini_api_key: str | None = Field(
-        default=None,
-        description="Google Gemini API key. Kept exclusively on the backend.",
-    )
-    gemini_model: str = "gemini-2.5-flash"
-    gemini_embedding_model: str = "text-embedding-004"
-    gemini_api_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
-    gemini_timeout_seconds: float = 20.0
-    gemini_max_input_chars: int = 20_000
-    gemini_max_output_tokens: int = 1024
+    # --- AI (Groq + local embeddings) ----------------------------------------
+    groq_api_key: str | None = Field(default=None, description="Backend-only Groq API key.")
+    groq_api_base_url: str = "https://api.groq.com/openai/v1"
+    groq_model: str = "openai/gpt-oss-20b"
+    groq_max_tokens: int = 1024
+    groq_temperature: float = 0.3
+    groq_timeout_seconds: float = 30.0
+    groq_max_input_chars: int = 20_000
+    embedding_provider: Literal["local"] = "local"
+    embedding_model: str = "BAAI/bge-m3"
+    embedding_dimension: int = Field(default=1024, ge=1)
+    embedding_device: str = "auto"
+    embedding_batch_size: int = Field(default=8, ge=1, le=128)
+    embedding_enabled: bool = True
 
     # --- Email ----------------------------------------------------------------
     # `file` writes messages to `dev_mail_dir` (development adapter); `null`
     # discards them. A real SMTP/provider adapter plugs into the same interface.
-    email_backend: Literal["file", "null"] = "file"
+    email_backend: Literal["file", "null", "smtp"] = "file"
     dev_mail_dir: str = ".devmail"
     email_from: str = "Tech Blog <no-reply@techblog.local>"
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str | None = None
+    smtp_from_name: str = "Tech Blog"
+    smtp_use_tls: bool = True
     # Editorial inbox that receives contact-form notifications.
     contact_inbox: str = "editors@techblog.local"
     # Development convenience: include the one-time code in API responses so the
@@ -164,9 +173,9 @@ class Settings(BaseSettings):
         return self.environment == "development"
 
     @property
-    def gemini_enabled(self) -> bool:
-        """True only when a server-side Gemini key has been configured."""
-        return bool(self.gemini_api_key and self.gemini_api_key.strip())
+    def groq_enabled(self) -> bool:
+        """True only when a server-side Groq key has been configured."""
+        return bool(self.groq_api_key and self.groq_api_key.strip())
 
     @property
     def access_token_expire_seconds(self) -> int:

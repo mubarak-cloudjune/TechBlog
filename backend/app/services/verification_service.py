@@ -63,6 +63,20 @@ class VerificationService:
         only; it is never logged.
         """
         settings = get_settings()
+        existing = self.email_tokens.latest_for_user(user.id)
+        if existing is not None and settings.resend_verification_cooldown_seconds:
+            created_at = existing.created_at
+            if created_at.tzinfo is None:
+                created_at = created_at.replace(tzinfo=timezone.utc)
+            remaining = settings.resend_verification_cooldown_seconds - int(
+                (datetime.now(timezone.utc) - created_at).total_seconds()
+            )
+            if remaining > 0:
+                raise RateLimitError(
+                    "Please wait before requesting another verification code.",
+                    code="OTP_RESEND_COOLDOWN",
+                    headers={"Retry-After": str(remaining)},
+                )
         self.email_tokens.invalidate_active(user.id)
 
         code = generate_numeric_code()
@@ -70,7 +84,7 @@ class VerificationService:
             user_id=user.id,
             token_hash=hash_token(code),
             expires_at=datetime.now(timezone.utc)
-            + timedelta(hours=settings.email_verification_ttl_hours),
+            + timedelta(minutes=settings.email_verification_ttl_minutes),
         )
         self.db.commit()
 
@@ -78,12 +92,13 @@ class VerificationService:
             recipient=user.email,
             subject="Verify your Tech Blog email address",
             code=code,
-            expires_in_minutes=settings.email_verification_ttl_hours * 60,
+            expires_in_minutes=settings.email_verification_ttl_minutes,
         )
         return code
 
     def verify_email(self, email: str, code: str) -> User:
         """Consume a verification code and mark the account verified."""
+        settings = get_settings()
         user = self.users.get_by_email(email)
 
         # Unknown email and bad code are indistinguishable on purpose.
@@ -98,7 +113,14 @@ class VerificationService:
                 GENERIC_INVALID_CODE, code="INVALID_VERIFICATION_CODE"
             )
 
+        if token.attempts >= settings.password_reset_otp_max_attempts:
+            raise RateLimitError(
+                "Too many incorrect attempts. Request a new verification code.",
+                code="OTP_ATTEMPTS_EXCEEDED",
+            )
         if not hmac.compare_digest(token.token_hash, hash_token(code.strip())):
+            token.attempts += 1
+            self.db.commit()
             raise BadRequestError(
                 GENERIC_INVALID_CODE, code="INVALID_VERIFICATION_CODE"
             )

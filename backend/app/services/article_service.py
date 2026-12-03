@@ -41,6 +41,7 @@ from app.repositories.author_repository import AuthorRepository
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.tag_repository import TagRepository
 from app.schemas.article import ArticleCreate, ArticleUpdate
+from app.services.embedding_service import ArticleEmbeddingService
 from app.services.serializers import article_to_response, estimate_reading_time
 
 
@@ -162,6 +163,23 @@ class ArticleService:
                 raise NotFoundError("Article not found")
         return article
 
+    def list_for_author(
+        self, *, current_user: User, page: int, page_size: int
+    ) -> tuple[list[Article], int]:
+        require_roles(current_user, WRITING_ROLES, action="view authoring articles")
+        author_id = None
+        if not is_editorial(current_user):
+            author = self.authors.get_by_user_id(current_user.id)
+            if author is None:
+                return [], 0
+            author_id = author.id
+        return self.articles.list_paginated(
+            page=page,
+            page_size=page_size,
+            published_only=False,
+            author_id=author_id,
+        )
+
     def trending(self, *, limit: int = 6) -> list[tuple[Article, int]]:
         return [(article, rank) for rank, article in enumerate(self.articles.trending(limit=limit), start=1)]
 
@@ -246,6 +264,7 @@ class ArticleService:
 
         self.articles.update(article, {})  # flush + updated_at refresh
         self.db.commit()
+        self._refresh_embedding(article)
         return self._reload(article.id)
 
     # ---------------------------------------------------------------- delete
@@ -260,6 +279,7 @@ class ArticleService:
             article.is_featured = False
             self.articles.update(article, {})
             self.db.commit()
+            self._refresh_embedding(article)
             return {"id": article.id, "archived": True, "status": article.status}
 
         article_id_value = article.id
@@ -311,6 +331,7 @@ class ArticleService:
             article.published_at = _utcnow()
         self.articles.update(article, {})
         self.db.commit()
+        self._refresh_embedding(article)
         return self._reload(article.id)
 
     def archive(self, article_id: uuid.UUID, current_user: User) -> Article:
@@ -329,9 +350,13 @@ class ArticleService:
         article.is_featured = False
         self.articles.update(article, {})
         self.db.commit()
+        self._refresh_embedding(article)
         return self._reload(article.id)
 
     # --------------------------------------------------------------- helpers
+    def _refresh_embedding(self, article: Article) -> None:
+        ArticleEmbeddingService(self.db).refresh_article(article)
+
     def _get_or_404(self, article_id: uuid.UUID) -> Article:
         article = self.articles.get_by_id(article_id)
         if article is None:

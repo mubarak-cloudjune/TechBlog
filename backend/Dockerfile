@@ -15,7 +15,9 @@ WORKDIR /app
 
 # Install dependencies first so application edits do not invalidate this layer.
 COPY requirements.txt ./
-RUN pip install --upgrade pip && pip install -r requirements.txt
+RUN pip install --upgrade pip \
+    && pip install --extra-index-url https://download.pytorch.org/whl/cpu "torch>=2.2" \
+    && pip install -r requirements.txt
 
 COPY alembic.ini ./
 COPY migrations ./migrations
@@ -24,7 +26,8 @@ COPY app ./app
 # Run as an unprivileged user; the app never writes inside the image except
 # through the development mail outbox (disabled in production).
 RUN adduser --disabled-password --gecos "" appuser \
-    && chown -R appuser:appuser /app
+    && mkdir -p /home/appuser/.cache/huggingface \
+    && chown -R appuser:appuser /app /home/appuser/.cache
 USER appuser
 
 EXPOSE 8000

@@ -90,6 +90,31 @@ def test_create_draft_matches_the_frontend_article_contract(
     }
 
 
+def test_authoring_list_includes_own_unpublished_articles_only(
+    client: TestClient, catalog: None, author_user
+) -> None:
+    own = create_article(client, author_user)
+    other_user = make_user(role="author", name="Grace Hopper")
+    make_author(other_user, name="Grace Hopper")
+    other = create_article(client, other_user)
+
+    response = client.get("/api/v1/articles/mine", headers=auth(author_user))
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["id"] == own["id"]
+    assert response.json()["items"][0]["status"] == "draft"
+    assert response.json()["items"][0]["id"] != other["id"]
+
+
+def test_reader_cannot_open_authoring_list(client: TestClient) -> None:
+    reader = make_user(role="reader", name="A Reader")
+
+    response = client.get("/api/v1/articles/mine", headers=auth(reader))
+
+    assert response.status_code == 403
+
+
 def test_generated_slug_is_uniquified(client: TestClient, catalog: None, author_user) -> None:
     first = create_article(client, author_user)
     second = create_article(client, author_user)

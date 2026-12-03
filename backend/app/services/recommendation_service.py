@@ -1,28 +1,32 @@
-"""Deterministic, explainable article recommendations.
+"""Hybrid deterministic and semantic article recommendations.
 
 The algorithm is intentionally simple and reproducible:
 
 1. Gather the reader's signals from the existing tables (followed topics,
    followed authors, likes, bookmarks and reading history).
 2. Score every published article in a bounded pool.
-3. Sort by score, then by publication date, and paginate.
+3. Blend BGE-M3 similarity with the existing explainable signals.
+4. Sort by score, then by publication date, and paginate.
 
 Guests (and signed-in readers who have not produced any signal yet) receive a
-popularity/freshness fallback instead of an empty page. There are no embeddings,
-no vector database and no random component, so the same reader always gets the
-same ranking for unchanged data.
+popularity/freshness fallback instead of an empty page. Missing embeddings leave
+the deterministic scoring path unchanged.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import logging
+import math
 
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.models.article import Article
 from app.models.user import User
 from app.repositories.article_repository import ArticleRepository
+from app.repositories.article_embedding_repository import ArticleEmbeddingRepository
 from app.repositories.bookmark_repository import BookmarkRepository
 from app.repositories.follow_repository import FollowRepository
 from app.repositories.like_repository import LikeRepository
@@ -34,6 +38,8 @@ from app.schemas.recommendation import (
     RecommendedArticle,
 )
 from app.services.serializers import article_to_response
+
+logger = logging.getLogger("techblog.recommendations")
 
 #: How many newest published articles are scored per request.
 POOL_LIMIT = 400
@@ -48,6 +54,7 @@ TAG_AFFINITY_WEIGHT = 2.0
 RECENCY_WEIGHT = 2.0
 READ_PENALTY = 6.0
 ENGAGEMENT_BONUS = 0.5
+SEMANTIC_WEIGHT = 10.0
 MAX_REASONS = 3
 
 
@@ -71,6 +78,7 @@ class _ReaderProfile:
     affinity_categories: dict[str, str] = field(default_factory=dict)
     affinity_tags: dict[str, str] = field(default_factory=dict)
     counts: dict[str, int] = field(default_factory=dict)
+    semantic_vector: list[float] | None = None
 
     @property
     def has_signal(self) -> bool:
@@ -94,6 +102,7 @@ class RecommendationService:
         self.likes = LikeRepository(db)
         self.bookmarks = BookmarkRepository(db)
         self.history = ReadingHistoryRepository(db)
+        self.embeddings = ArticleEmbeddingRepository(db)
 
     # ------------------------------------------------------------------ public
     def recommend(
@@ -105,9 +114,25 @@ class RecommendationService:
     ) -> RecommendationListResponse:
         profile = self._build_profile(user)
         pool = self.articles.recommendation_pool(limit=POOL_LIMIT)
+        semantic_scores: dict[object, float] = {}
+        if profile.semantic_vector is not None:
+            try:
+                semantic_scores = self.embeddings.semantic_scores(
+                    {article.id for article in pool},
+                    profile.semantic_vector,
+                    model_name=get_settings().embedding_model,
+                )
+            except Exception:
+                self.db.rollback()
+                logger.exception("semantic recommendation retrieval failed")
 
         scored = [
-            self._score(article, profile, personalised=profile.has_signal)
+            self._score(
+                article,
+                profile,
+                personalised=profile.has_signal,
+                semantic_score=semantic_scores.get(article.id, 0.0),
+            )
             for article in pool
         ]
         # The pool is already newest-first; a stable sort by score therefore
@@ -142,6 +167,75 @@ class RecommendationService:
                 personalized=profile.has_signal,
             ),
         )
+
+    def related(self, article: Article, *, limit: int = 6) -> list[RecommendedArticle]:
+        settings = get_settings()
+        vectors = self.embeddings.for_articles(
+            {article.id}, model_name=settings.embedding_model
+        )
+        scores: dict[object, float] = {}
+        if vectors and self.embeddings.is_postgres:
+            vector = [
+                sum(row.embedding[index] for row in vectors) / len(vectors)
+                for index in range(settings.embedding_dimension)
+            ]
+            norm = math.sqrt(sum(value * value for value in vector))
+            if norm:
+                pool = self.articles.recommendation_pool(limit=POOL_LIMIT)
+                scores = self.embeddings.semantic_scores(
+                    {item.id for item in pool if item.id != article.id},
+                    [value / norm for value in vector],
+                    model_name=settings.embedding_model,
+                )
+
+        candidates = [
+            item
+            for item in self.articles.recommendation_pool(limit=POOL_LIMIT)
+            if item.id != article.id
+        ]
+        if scores:
+            candidates.sort(key=lambda item: scores.get(item.id, 0.0), reverse=True)
+        else:
+            category_id = article.category_id
+            candidates.sort(
+                key=lambda item: (
+                    item.category_id == category_id,
+                    item.likes_count + item.views_count,
+                    item.published_at or item.created_at,
+                ),
+                reverse=True,
+            )
+        result: list[RecommendedArticle] = []
+        seen: set[object] = set()
+        for item in candidates:
+            if item.id in seen:
+                continue
+            seen.add(item.id)
+            similarity = scores.get(item.id, 0.0)
+            category_match = item.category_id == article.category_id
+            result.append(
+                RecommendedArticle(
+                    article=article_to_response(item),
+                    score=round(similarity * SEMANTIC_WEIGHT, 2),
+                    reasons=[
+                        "Semantically similar to this article"
+                        if similarity > 0
+                        else "More from this category"
+                        if category_match
+                        else "Popular recent article"
+                    ],
+                    reason_codes=[
+                        "semantic_similarity"
+                        if similarity > 0
+                        else "category_fallback"
+                        if category_match
+                        else "popularity_fallback"
+                    ],
+                )
+            )
+            if len(result) >= limit:
+                break
+        return result
 
     # ----------------------------------------------------------------- profile
     def _build_profile(self, user: User | None) -> _ReaderProfile:
@@ -191,7 +285,47 @@ class RecommendationService:
             "bookmarks": self.bookmarks.count_for_user(user.id),
             "reads": self.history.count_for_user(user.id),
         }
+        profile.semantic_vector = self._interest_vector(profile)
         return profile
+
+    def _interest_vector(self, profile: _ReaderProfile) -> list[float] | None:
+        weights: dict[object, float] = {}
+        for article_id in profile.liked_ids:
+            weights[article_id] = max(weights.get(article_id, 0.0), 3.0)
+        for article_id in profile.bookmarked_ids:
+            weights[article_id] = max(weights.get(article_id, 0.0), 4.0)
+        for article_id in profile.read_ids:
+            weights[article_id] = max(weights.get(article_id, 0.0), 2.0)
+        if not weights:
+            return None
+
+        try:
+            rows = self.embeddings.for_articles(
+                set(weights), model_name=get_settings().embedding_model
+            )
+        except Exception:
+            self.db.rollback()
+            logger.exception("could not load reader article embeddings")
+            return None
+        by_article: dict[object, list[list[float]]] = {}
+        for row in rows:
+            by_article.setdefault(row.article_id, []).append(row.embedding)
+        dimension = get_settings().embedding_dimension
+        total = [0.0] * dimension
+        total_weight = 0.0
+        for article_id, vectors in by_article.items():
+            weight = weights[article_id]
+            article_vector = [
+                sum(vector[index] for vector in vectors) / len(vectors)
+                for index in range(dimension)
+            ]
+            for index, value in enumerate(article_vector):
+                total[index] += value * weight
+            total_weight += weight
+        norm = math.sqrt(sum(value * value for value in total))
+        if total_weight == 0 or norm == 0:
+            return None
+        return [value / norm for value in total]
 
     @staticmethod
     def _add_category(target: dict[str, str], article: Article, source: str) -> None:
@@ -206,7 +340,12 @@ class RecommendationService:
 
     # ----------------------------------------------------------------- scoring
     def _score(
-        self, article: Article, profile: _ReaderProfile, *, personalised: bool
+        self,
+        article: Article,
+        profile: _ReaderProfile,
+        *,
+        personalised: bool,
+        semantic_score: float = 0.0,
     ) -> RecommendedArticle:
         score = 0.0
         reasons: list[str] = []
@@ -230,6 +369,12 @@ class RecommendationService:
                 codes.append("already_read")
             if article.id in profile.liked_ids or article.id in profile.bookmarked_ids:
                 add(ENGAGEMENT_BONUS, None, "known_article")
+            if semantic_score > 0:
+                add(
+                    SEMANTIC_WEIGHT * semantic_score,
+                    "Similar to articles you engaged with",
+                    "semantic_similarity",
+                )
 
         self._score_popularity_and_recency(article, add, personalised=personalised)
 

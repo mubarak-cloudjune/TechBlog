@@ -1,4 +1,4 @@
-"""Gemini-backed metadata suggestions.
+"""Groq-backed metadata suggestions.
 
 Responsibilities kept here (and out of the router):
 
@@ -8,7 +8,7 @@ Responsibilities kept here (and out of the router):
 * parse and validate the JSON, mapping suggestions back onto existing rows;
 * never persist anything and never publish anything.
 
-The service accepts a `GeminiClient` seam, so tests use a deterministic fake and
+The service accepts a `GroqClient` seam, so tests use a deterministic fake and
 never make a live API call.
 """
 
@@ -28,7 +28,7 @@ from app.repositories.category_repository import CategoryRepository
 from app.repositories.tag_repository import TagRepository
 from app.schemas.ai import AiMetadataRequest, AiMetadataResponse, ReadingLevel
 from app.services.ai_prompts import SYSTEM_INSTRUCTION, build_metadata_prompt
-from app.services.gemini_client import GeminiClient, HttpGeminiClient
+from app.services.groq_client import GroqClient, HttpGroqClient
 
 logger = logging.getLogger("techblog.ai")
 
@@ -78,24 +78,24 @@ class AiMetadataService:
         self,
         db: Session,
         *,
-        client: GeminiClient | None = None,
+        client: GroqClient | None = None,
         settings: Settings | None = None,
     ) -> None:
         self.db = db
         self.settings = settings or get_settings()
-        self.client = client or HttpGeminiClient(self.settings)
+        self.client = client or HttpGroqClient(self.settings)
         self.categories = CategoryRepository(db)
         self.tags = TagRepository(db)
 
     # ------------------------------------------------------------------ public
     def generate(self, payload: AiMetadataRequest) -> AiMetadataResponse:
-        if len(payload.content) > self.settings.gemini_max_input_chars:
+        if len(payload.content) > self.settings.groq_max_input_chars:
             raise ValidationAppError(
                 "The draft is too large for metadata generation.",
                 code="AI_INPUT_TOO_LARGE",
                 details={
                     "field": "content",
-                    "maxCharacters": self.settings.gemini_max_input_chars,
+                    "maxCharacters": self.settings.groq_max_input_chars,
                 },
             )
 
@@ -214,7 +214,8 @@ class AiMetadataService:
             category=category,
             reading_level=reading_level,
             reading_time_minutes=reading_time,
-            model=self.settings.gemini_model,
+            model=self.settings.groq_model,
+            provider="groq",
         )
 
     @staticmethod

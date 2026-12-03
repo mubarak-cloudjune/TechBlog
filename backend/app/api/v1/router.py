@@ -54,7 +54,7 @@ v1_router.include_router(recommendations.router)
 # Read-only editorial administration (editor/admin only).
 v1_router.include_router(admin.router)
 
-# AI-assisted editorial metadata (Gemini, server-side only).
+# Groq-assisted editorial AI and local BGE-M3 embeddings.
 v1_router.include_router(ai.router)
 
 # Phase 6 communication surface (public).

@@ -13,6 +13,8 @@ FastAPI backend for the Tech Blog reading platform.
 - **Phase 4** — reader interactions: bookmarks, likes with a transactional
   counter, reading history and progress, persistent topic interests, author
   following, and an authenticated reader dashboard.
+- **AI recommendations** — Groq-assisted article tools, local BGE-M3 section
+  embeddings, and explainable hybrid recommendation ranking.
 
 ## Layout
 
@@ -227,6 +229,9 @@ draft ──submit-review──▶ in_review ──publish──▶ published �
 for everyone except editors and the owning author. `DELETE /articles/{id}`
 archives published/in-review work and hard-deletes drafts.
 
+The authenticated authoring list is `GET /articles/mine`: authors see their own
+articles in every status, while editors/admins see the complete editorial queue.
+
 ### Search, featured and trending
 
 * Search uses PostgreSQL FTS: `websearch_to_tsquery('english', :q)` against
@@ -327,6 +332,44 @@ cd backend
 alembic upgrade head
 alembic downgrade d4a7c1e9f2b8   # rollback; drops only the reader tables
 ```
+
+## BGE-M3 recommendation demo
+
+The local demo seeder creates 100 editorially written technical articles across
+10 categories, 10 clearly named demo authors, 10 distinct reader profiles, and
+reader interactions. Article titles remain natural; demo records are identified
+by their `demo-bge-` slugs and demo author labels. Accounts use
+`demo.*@example.invalid` and share the demo-only password `DemoOnly-2026!`.
+Do not use these accounts outside a local demonstration.
+
+The commands require `ENVIRONMENT=development`, PostgreSQL with pgvector,
+`EMBEDDING_ENABLED=true`, and `BAAI/bge-m3` with 1024 dimensions. They refuse to
+run in staging or production. The first seed downloads the model if it is not
+already in the Hugging Face cache.
+
+```bash
+# From the repository root, using the Docker Compose backend:
+docker compose exec backend python -m app.cli.seed_bge_demo seed --confirm
+docker compose exec backend python -m app.cli.seed_bge_demo evaluate
+docker compose exec backend python -m app.cli.seed_bge_demo cleanup --confirm
+
+# Or from a configured local backend virtual environment:
+cd backend
+python -m app.cli.seed_bge_demo seed --confirm
+python -m app.cli.seed_bge_demo evaluate
+python -m app.cli.seed_bge_demo cleanup --confirm
+```
+
+Seeding is idempotent and uses an ownership manifest; it refuses to adopt
+pre-existing records that collide with demo identifiers. Cleanup only targets
+manifest-owned records and stops if non-demo users have interacted with demo
+content, or demo accounts have interacted with non-demo content. Categories and
+tags that have become shared with non-demo articles are retained.
+
+The evaluator reports three reader profiles' top-ten hybrid ranking,
+per-article cosine similarity, and a popularity-only baseline (`views + 5 ×
+likes`), along with interest-category precision at ten. The baseline is for
+comparison only; regular API behavior is unchanged.
 
 ### Frontend
 

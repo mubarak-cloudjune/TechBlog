@@ -1,6 +1,6 @@
-"""Studio, recommendation and AI-metadata integration coverage.
+"""Studio, recommendation and AI integration coverage.
 
-Every AI call is served by a deterministic fake. No test talks to Google and no
+Every AI call is served by a deterministic fake. No test talks to a provider and no
 test needs a real API key.
 """
 
@@ -13,13 +13,14 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_ai_metadata_service
+from app.api.dependencies import get_ai_metadata_service, get_article_ai_service
 from app.core.config import Settings
 from app.database.connection import SessionLocal, engine
 from app.main import app
 from app.models.user import User
 from app.repositories.follow_repository import FollowRepository
 from app.repositories.topic_repository import TopicRepository
+from app.schemas.ai import ArticleAiResponse
 from app.services.ai_metadata_service import AiMetadataService
 from app.services.admin_bootstrap_service import bootstrap_admin
 from tests.content_helpers import (
@@ -34,7 +35,7 @@ from tests.content_helpers import (
 )
 
 
-class FakeGemini:
+class FakeGroq:
     def __init__(self, raw: str) -> None:
         self.raw = raw
         self.calls = 0
@@ -55,10 +56,10 @@ def fake_ai():
     """Override the AI dependency with a fake provider for the whole test."""
     created: list[Session] = []
 
-    def install(raw: str) -> FakeGemini:
+    def install(raw: str) -> FakeGroq:
         db = SessionLocal()
         created.append(db)
-        fake = FakeGemini(raw)
+        fake = FakeGroq(raw)
         service = AiMetadataService(db, client=fake)
         app.dependency_overrides[get_ai_metadata_service] = lambda: service
         return fake
@@ -325,7 +326,7 @@ def test_ai_metadata_normalises_model_output(
     assert body["tags"] == ["Inference"]  # unknown tags are dropped
     assert body["readingLevel"] == "advanced"
     assert body["readingTimeMinutes"] == 7
-    assert body["provider"] == "gemini"
+    assert body["provider"] == "groq"
     assert fake.calls == 1
 
 
@@ -389,6 +390,36 @@ def test_ai_metadata_rejects_an_oversized_draft(
     )
 
     assert response.status_code == 422
+
+
+def test_article_summary_uses_the_article_ai_service(
+    client: TestClient, catalog: None
+) -> None:
+    author = make_user(role="author", name="Ada Lovelace")
+    make_author(author, name="Ada Lovelace")
+    editor = make_user(role="editor", name="Editor")
+    article = publish(client, create_article(client, author)["id"], editor)
+
+    class FakeArticleAi:
+        def summarize(self, _article, _style):
+            return ArticleAiResponse(
+                answer="A grounded summary.",
+                sources=["Introduction"],
+                model="fake-model",
+            )
+
+    app.dependency_overrides[get_article_ai_service] = lambda: FakeArticleAi()
+    try:
+        response = client.post(
+            f"/api/v1/ai/articles/{article['slug']}/summarize",
+            json={"style": "short"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_article_ai_service, None)
+
+    assert response.status_code == 200
+    assert response.json()["answer"] == "A grounded summary."
+    assert response.json()["sources"] == ["Introduction"]
 
 
 # ---------------------------------------------------------- admin bootstrap ---
